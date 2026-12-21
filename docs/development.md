@@ -178,8 +178,17 @@ The plugin (Windows and macOS; `CodePathWin` / `CodePathMac` in the manifest nam
 uv sync --frozen
 uv run --frozen pyinstaller --noconfirm main.spec      # dist/CorsairHeadset.exe on Windows, dist/CorsairHeadset on macOS
 uv run --frozen python scripts/exe_smoke.py              # the end-to-end tests against the binary
-uv run --frozen python scripts/package.py plugin --win dist/CorsairHeadset.exe   # and/or --mac dist/CorsairHeadset
+uv run --frozen python scripts/licenses.py --platform windows-x86_64 --build build/main --build build/cli \
+    --out dist/THIRD_PARTY_LICENSES-windows-x86_64.txt   # the full licence texts of what the binaries bundle
+uv run --frozen python scripts/package.py plugin --win dist/CorsairHeadset.exe \
+    --licenses dist/THIRD_PARTY_LICENSES-windows-x86_64.txt   # and/or --mac dist/CorsairHeadset, with its licences
 ```
+
+`scripts/licenses.py` reads what PyInstaller bundled from its tables of contents (`build/*/PYZ-00.toc`,
+`PKG-00.toc`) and writes the name, exact version and full licence text of each part; it fails when anything bundled
+has no licence text. Run it with the interpreter that built the binaries. `packaging/licenses/` holds the upstream
+texts the build environment does not ship (the libraries linked into Python, the Linux libraries the hidapi wheel
+vendors, libgcc).
 
 `exe_smoke.py` runs the simulated scenario (turn, press, lists) and then the read-only check with the real audio
 system, which shows that the frozen exe loads its audio binding (comtypes on Windows). The release zip carries both
@@ -194,7 +203,9 @@ The command line (Windows, macOS, Linux):
 uv sync --frozen
 uv run --frozen pyinstaller --noconfirm cli.spec        # dist/corsair-headset (dist\corsair-headset.exe on Windows)
 uv run --frozen python scripts/cli_smoke.py            # the built binary against the simulator, then the real outputs
-uv run --frozen python scripts/package.py cli --binary dist/corsair-headset --platform linux-x86_64
+uv run --frozen python scripts/licenses.py --platform linux-x86_64 --build build/cli --out dist/THIRD_PARTY_LICENSES-linux-x86_64.txt
+uv run --frozen python scripts/package.py cli --binary dist/corsair-headset --platform linux-x86_64 \
+    --licenses dist/THIRD_PARTY_LICENSES-linux-x86_64.txt
 ```
 
 The hidapi wheel carries its native code on all three systems (on Linux also libusb and libudev, which PyInstaller
