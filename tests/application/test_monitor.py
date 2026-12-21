@@ -527,3 +527,34 @@ def test_a_writer_that_died_leaves_no_leftover_change():
     assert m.toggle_mute()
     jobs.run()
     assert audio.changes == [(HS.id, "muted", True)]  # not the level 10 nobody asks for any more
+
+
+def test_keys_stop_showing_a_change_the_dead_writer_dropped():
+    """The key must not keep showing the abandoned level ("10, pending") after the writer died."""
+    registry, _, audio, jobs, _ = rig()
+    m, seen, broken = registry.volume("", ""), [], []
+    m.subscribe("k", seen.append, FakeScheduler())
+    jobs.run()
+
+    def drawing_fails_too(view):
+        if broken:
+            raise RuntimeError("setImage on a closed socket")
+
+    m.subscribe("other", drawing_fails_too, FakeScheduler())
+
+    class Exploding:
+        def error(self, message):
+            raise SystemError("the log is gone")
+
+        warning = info = error
+
+    good_log = m._log
+    m._log = Exploding()
+    audio.fail_writes = AudioUnavailable("refused")
+    m.change(level=10)
+    broken.append(True)
+    assert seen[-1].shown == Volume(10, False) and seen[-1].pending
+    with pytest.raises(SystemError, match="the log is gone"):  # the original error is still raised
+        jobs.run()
+    m._log, audio.fail_writes = good_log, None
+    assert seen[-1].shown == Volume(45, False) and not seen[-1].pending

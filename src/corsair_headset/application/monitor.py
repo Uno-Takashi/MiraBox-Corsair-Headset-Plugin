@@ -440,10 +440,14 @@ class VolumeMonitor(_Poller):
                     self._want_level = self._want_muted = None
                     callbacks, self._callbacks = self._callbacks, []
                     self._view = replace(self._view, pending_level=None, pending_muted=None)
+                try:
+                    self._publish()  # keys stop showing the dropped change
+                except Exception:  # already failing: the original error is the one to raise
+                    pass
                 for callback in callbacks:
                     try:
                         callback(False)
-                    except Exception:  # already failing: the original error is the one to raise
+                    except Exception:
                         pass
 
 
