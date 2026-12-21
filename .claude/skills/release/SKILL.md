@@ -37,7 +37,7 @@ Semantic Versioning, read for this project (still `0.x`, so a breaking change bu
 | New headsets, actions, settings, CLI commands or library functions; behaviour changes users notice | minor `0.1.1 -> 0.2.0` |
 | Breaking: removed or renamed action UUIDs or settings (keys lose their configuration), CLI flags or output, library API | minor while `0.x` (major from `1.0.0`) |
 
-Never change an action UUID in `manifest.json` (Stream Dock would drop the users' keys) without saying so as a
+Never change an action UUID in `manifest.json` (MiraBox Stream Dock would drop the users' keys) without saying so as a
 breaking change. **Ask** "Release <T> (<patch/minor>: <one-line summary>)?" and wait for the answer.
 
 ## 3. The release pull request (`release/<T>`)

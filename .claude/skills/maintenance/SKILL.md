@@ -85,7 +85,7 @@ apply here.
    - **Pillow**: drawing or the built-in font may change. Run `scripts/make_images.py` and
      `scripts/screenshots.py`; if PNGs change, look at them (before/after) and commit the new ones in this PR.
    - **PyInstaller**: read the changelog for macOS (onefile, console) and hidden-import changes.
-   - **websocket-client**: the Stream Dock runtime (`adapters/streamdock/runtime`) and the e2e test.
+   - **websocket-client**: the MiraBox Stream Dock runtime (`adapters/streamdock/runtime`) and the e2e test.
 3. **Python itself**: when a newer stable Python has been out for three months and hidapi, Pillow, comtypes and
    PyInstaller support it, update `.python-version`, `requires-python`, ruff's `target-version`, the
    AGENTS.md/README mentions and the CI badge text in one PR.

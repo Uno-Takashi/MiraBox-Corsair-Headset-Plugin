@@ -2,7 +2,7 @@
 
 ## Set-up
 
-The project uses [uv](https://docs.astral.sh/uv/) and Python 3.12.
+This is the Corsair Headset Plugin for MiraBox Stream Dock (and its command line and library). The project uses [uv](https://docs.astral.sh/uv/) and Python 3.12.
 
 ```bash
 uv sync                 # create .venv with the runtime and dev dependencies

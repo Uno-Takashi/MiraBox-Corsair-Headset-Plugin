@@ -20,7 +20,7 @@ the same one the headset's own volume wheel changes, so the knob follows the whe
 
 - **Knob** (control bar): the headset model, the battery (gauge, percent, a bolt while charging) and the volume in
   large type with a speaker and a bar. Turn to change the volume by 1, 2 (default) or 5 %, press to mute or unmute.
-  Muted shows the crossed-out speaker and "Muted".
+  Muted shows the crossed-out speaker and "Muted"; turning while muted changes the level and keeps the mute.
 - **Key**: the same on a key face. On press: mute on / off (default), volume up, volume down, or read again.
 - **The headset's own output is found automatically** (by its USB ids, so it also works when Windows names it in
   another language). Or follow the system's default output, or pick any output from a list.
@@ -71,7 +71,8 @@ Every [release](https://github.com/Uno-Takashi/MiraBox-Corsair-Headset-Plugin/re
 | `SHA256SUMS.txt` | checksums of the files above |
 
 The builds are made by [GitHub Actions](.github/workflows/build.yml) from the tagged commit, with build provenance
-attestations (`gh attestation verify <file> --repo Uno-Takashi/MiraBox-Corsair-Headset-Plugin`). The macOS and Linux
+attestations (`gh attestation verify <file> --repo Uno-Takashi/MiraBox-Corsair-Headset-Plugin`). The Windows build is
+tested with the real headset (battery, reading the volume) and with a simulated Stream Dock; the macOS and Linux
 builds are smoke-tested by CI with the simulated headset but not yet with real hardware. Reports are welcome.
 
 ### The plugin

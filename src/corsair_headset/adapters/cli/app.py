@@ -197,7 +197,7 @@ def cmd_outputs(gateway: HidGateway, audio: AudioGateway, args: argparse.Namespa
     outputs = use_cases.list_outputs(audio, _device_for_audio(gateway, args))
     if args.json:
         listed = [{"id": o.id, "name": o.name, "default": o.is_default, "headset": o.headset} for o in outputs]
-        print(json.dumps(listed, indent=2, ensure_ascii=False), file=out)
+        print(json.dumps(listed, indent=2), file=out)
         return 0
     for o in outputs:
         marks = ", ".join(m for m, on in (("default", o.is_default), ("headset", o.headset)) if on)
@@ -208,7 +208,7 @@ def cmd_outputs(gateway: HidGateway, audio: AudioGateway, args: argparse.Namespa
 def cmd_status(gateway: HidGateway, audio: AudioGateway, args: argparse.Namespace, out: TextIO) -> int:
     s = use_cases.read_status(gateway, audio, args.device, output_setting(args.output))
     if args.json:
-        print(json.dumps(status_json(s), indent=2, ensure_ascii=False), file=out)
+        print(json.dumps(status_json(s), indent=2), file=out)
     else:
         print("\n".join(status_lines(s)), file=out)
     return status_code(s)
@@ -221,7 +221,7 @@ def cmd_volume(gateway: HidGateway, audio: AudioGateway, args: argparse.Namespac
         level = parse_level(args.level, reading.volume.level)
         reading = use_cases.set_volume(audio, level, setting, device)
     if args.json:
-        print(json.dumps(volume_json(reading.endpoint, reading.volume), indent=2, ensure_ascii=False), file=out)
+        print(json.dumps(volume_json(reading.endpoint, reading.volume), indent=2), file=out)
     else:
         print(f"volume: {reading.volume.level} %" + (" (muted)" if reading.volume.muted else ""), file=out)
     return 0
@@ -234,7 +234,7 @@ def cmd_mute(gateway: HidGateway, audio: AudioGateway, args: argparse.Namespace,
     else:
         reading = use_cases.set_mute(audio, parse_mute(args.state), setting, device)
     if args.json:
-        print(json.dumps(volume_json(reading.endpoint, reading.volume), indent=2, ensure_ascii=False), file=out)
+        print(json.dumps(volume_json(reading.endpoint, reading.volume), indent=2), file=out)
     else:
         print(f"mute: {'on' if reading.volume.muted else 'off'}", file=out)
     return 0
