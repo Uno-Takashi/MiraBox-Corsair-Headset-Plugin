@@ -379,3 +379,14 @@ def test_main_prints_every_problem(tmp_path, capsys):
     assert licenses.main(["--build", str(build), "--platform", "x", "--out", str(tmp_path / "out.txt")]) == 1
     err = capsys.readouterr().err.splitlines()
     assert len(err) == 2 and all(line.startswith("licences: ") for line in err)
+
+
+def test_a_file_a_package_wrote_into_its_own_folder_belongs_to_it(tmp_path):
+    """comtypes writes comtypes/gen/__init__.py at run time: it is not in its RECORD but it is comtypes'."""
+    generated = PIL_DIR / "gen" / "__init__.py"
+    stray = Path(PIL.__file__).parents[1] / "stray_module.py"  # site-packages itself: nobody's
+    build = write_tocs(tmp_path / "build", modules=[("PIL.gen", generated)])
+    assert "PIL.gen" in by_name(licenses.collect([build]))["pillow"].bundled
+    build = write_tocs(tmp_path / "build2", modules=[("stray_module", stray)])
+    with pytest.raises(licenses.MissingLicence, match="no installed distribution owns"):
+        licenses.collect([build])

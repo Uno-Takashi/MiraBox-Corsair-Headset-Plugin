@@ -111,6 +111,33 @@ def owners() -> dict[str, metadata.Distribution]:
     return files
 
 
+def package_dirs() -> dict[str, metadata.Distribution]:
+    """The package folders of the installed distributions (site-packages/<package>), by normalised path.
+
+    A file that a package writes into its own folder at run time (comtypes/gen/__init__.py) is not in the
+    distribution's RECORD but is still that distribution's.
+    """
+    dirs: dict[str, metadata.Distribution] = {}
+    for dist in metadata.distributions():
+        for f in dist.files or []:
+            top = Path(str(f)).parts[0]
+            if len(Path(str(f)).parts) > 1 and not top.endswith((".dist-info", ".data", "..")) and top != "..":
+                dirs[norm(dist.locate_file(top))] = dist
+    return dirs
+
+
+def owner_of(path: str, owner: dict[str, metadata.Distribution], dirs: dict[str, metadata.Distribution]):
+    """The distribution a bundled file belongs to: by RECORD, else by the package folder it is in, else None."""
+    if path in owner:
+        return owner[path]
+    parent = os.path.dirname(path)
+    while parent and parent != os.path.dirname(parent):
+        if parent in dirs:
+            return dirs[parent]
+        parent = os.path.dirname(parent)
+    return None
+
+
 def is_vendored(path: Path) -> bool:
     """A native library a wheel carries next to its package (auditwheel / delvewheel `*.libs`, delocate `.dylibs`)."""
     return path.parent.name.endswith(".libs") or path.parent.name == ".dylibs"
@@ -582,7 +609,7 @@ def collect(
     build_dirs = list(build_dirs)
     windows = sys.platform == "win32" if windows is None else windows
     entries = toc_entries(build_dirs)
-    owner = owners()
+    owner, dirs = owners(), package_dirs()
     base, stdlib = norm(sys.base_prefix), norm(sysconfig.get_paths()["stdlib"])
     own = [norm(ROOT / "src"), norm(ROOT / "main.py"), norm(ROOT / "cli.py")] + [norm(b) for b in build_dirs]
     by_dist: dict[str, Component] = {}
@@ -592,7 +619,7 @@ def collect(
     for name, source, kind in entries:
         path = norm(source)
         file = name.replace("\\", "/").rsplit("/", 1)[-1]
-        dist = owner.get(path)
+        dist = owner_of(path, owner, dirs)
         if dist is not None and not (is_vendored(Path(path)) and dist.metadata["Name"].lower() not in VENDORED_COVERED):
             key = dist.metadata["Name"].lower()
             try:
@@ -609,6 +636,8 @@ def collect(
                 extensions.add(file.split(".")[0])
         elif dist is None and any(within(path, o) for o in own):
             continue  # this project's own code (LICENSE) and PyInstaller's build products
+        elif kind != "BINARY" and kind != "EXTENSION":
+            missing.append(f"{source}: a bundled file that no installed distribution owns")
         else:
             try:
                 component = native_component(Path(source))
