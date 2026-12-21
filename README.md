@@ -46,12 +46,12 @@ the same one the headset's own volume wheel changes, so the knob follows the whe
 
 | | |
 |---|---|
-| MiraBox Stream Dock | MiraBox Stream Dock software on Windows 10 / 11 or macOS 11+ (Apple silicon build, not yet tested on a Mac). The knob needs a device with knobs and a control bar (made for the **N4 Pro E**); the key works on any device with keys. |
+| MiraBox Stream Dock | MiraBox Stream Dock software on Windows 10 / 11 (tested with 3.10.206 on Windows 11) or macOS 11+ (Apple silicon build, not yet tested on a Mac). The knob needs a device with knobs and a control bar (tested on the **N4 Pro E**); the key works on any device with keys. |
 | Headset | **Corsair HS80 RGB Wireless** with its USB receiver (`1B1C:0A6B`), or on its USB cable (`1B1C:0A69`). |
 
 | Headset | Battery | Volume |
 |---|---|---|
-| HS80 RGB Wireless, through its receiver | tested (Windows 11, iCUE 5 running) | tested reading on Windows; changing it is implemented and tested with the simulator |
+| HS80 RGB Wireless, through its receiver | tested (Windows 11, iCUE 5 running) | tested on Windows from the Stream Dock knob: reading, turning to change it, pressing to mute, and following the headset's own wheel |
 | HS80 RGB Wireless, on its cable | expected (same protocol), untested | any output can be followed |
 | Other Corsair headsets (Virtuoso, Void, HS80 MAX, ...) | not supported yet | the "Default output device" or a picked output works with any headset |
 
@@ -72,7 +72,7 @@ Every [release](https://github.com/Uno-Takashi/MiraBox-Corsair-Headset-Plugin/re
 
 The builds are made by [GitHub Actions](.github/workflows/build.yml) from the tagged commit, with build provenance
 attestations (`gh attestation verify <file> --repo Uno-Takashi/MiraBox-Corsair-Headset-Plugin`). The Windows build is
-tested with the real headset (battery, reading the volume) and with a simulated Stream Dock; the macOS and Linux
+tested in a real Stream Dock with the real headset (battery, volume, mute); the macOS and Linux
 builds are smoke-tested by CI with the simulated headset but not yet with real hardware. Reports are welcome.
 
 ### The plugin

@@ -106,7 +106,9 @@ headset's own volume wheel changes the same setting. Nothing is written to the h
 the frozen binaries need nothing more): `IMMDeviceEnumerator` (`EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)`,
 `GetDefaultAudioEndpoint(eRender, eMultimedia)`, `GetDevice`), `IMMDevice` (`GetId`, `OpenPropertyStore`, `Activate`),
 `IPropertyStore` and `IAudioEndpointVolume` (`GetMasterVolumeLevelScalar`, `GetMute`, `SetMasterVolumeLevelScalar`,
-`SetMute`). Every COM call runs on one worker thread (multithreaded apartment).
+`SetMute`). Every COM call runs on one worker thread (multithreaded apartment). Tested on Windows 11 with the HS80
+behind its receiver, from the Stream Dock knob with the user present: reading, setting the level, muting and
+unmuting, and following the headset's own volume wheel.
 
 | Property key | Meaning | Checked |
 |---|---|---|
