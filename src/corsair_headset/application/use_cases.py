@@ -131,14 +131,18 @@ def read_volume(audio: AudioGateway, setting: str = AUTO, device: DeviceInfo | N
     return VolumeReading(endpoint, audio.read_volume(endpoint.id))
 
 
-def apply_volume(audio: AudioGateway, endpoint: Endpoint, want: Volume) -> Volume:
-    """Set the level and the mute of `endpoint` where they differ from `want`, and read them back."""
-    check_level(want.level)
+def apply_volume(
+    audio: AudioGateway, endpoint: Endpoint, level: int | None = None, muted: bool | None = None
+) -> Volume:
+    """Set the level and / or the mute of `endpoint`, only the ones given and only where they differ from what the
+    system has now (read first), and read them back."""
+    if level is not None:
+        check_level(level)
     now = audio.read_volume(endpoint.id)
-    if now.level != want.level:
-        audio.set_level(endpoint.id, want.level)
-    if now.muted != want.muted:
-        audio.set_muted(endpoint.id, want.muted)
+    if level is not None and now.level != level:
+        audio.set_level(endpoint.id, level)
+    if muted is not None and now.muted != muted:
+        audio.set_muted(endpoint.id, muted)
     return audio.read_volume(endpoint.id)
 
 
@@ -146,8 +150,7 @@ def set_volume(audio: AudioGateway, level: int, setting: str = AUTO, device: Dev
     """Set the volume (0..100 %), keeping the mute as it is. Returns what was read back."""
     check_level(level)
     endpoint = find_output(audio, setting, device)
-    now = audio.read_volume(endpoint.id)
-    return VolumeReading(endpoint, apply_volume(audio, endpoint, Volume(level, now.muted)))
+    return VolumeReading(endpoint, apply_volume(audio, endpoint, level=level))
 
 
 def set_mute(
@@ -155,9 +158,8 @@ def set_mute(
 ) -> VolumeReading:
     """Mute (True), unmute (False) or switch (None) the output, keeping the level. Returns what was read back."""
     endpoint = find_output(audio, setting, device)
-    now = audio.read_volume(endpoint.id)
-    want = not now.muted if muted is None else muted
-    return VolumeReading(endpoint, apply_volume(audio, endpoint, Volume(now.level, want)))
+    want = not audio.read_volume(endpoint.id).muted if muted is None else muted
+    return VolumeReading(endpoint, apply_volume(audio, endpoint, muted=want))
 
 
 # --- everything ---

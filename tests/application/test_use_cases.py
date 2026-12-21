@@ -85,10 +85,20 @@ def test_read_and_set_the_volume():
 def test_apply_writes_only_what_differs():
     hs = headset_endpoint(1)
     audio = FakeAudio(hs, levels={hs.id: Volume(45, False)})
-    assert use_cases.apply_volume(audio, hs, Volume(45, False)) == Volume(45, False)
+    assert use_cases.apply_volume(audio, hs, 45, False) == Volume(45, False)
     assert audio.changes == []
-    assert use_cases.apply_volume(audio, hs, Volume(50, True)) == Volume(50, True)
+    assert use_cases.apply_volume(audio, hs, 50, True) == Volume(50, True)
     assert audio.changes == [(hs.id, "level", 50), (hs.id, "muted", True)]
+
+
+def test_apply_writes_only_the_fields_asked_for():
+    hs = headset_endpoint(1)
+    audio = FakeAudio(hs, levels={hs.id: Volume(60, False)})  # what the system has now (the wheel moved)
+    assert use_cases.apply_volume(audio, hs, muted=True) == Volume(60, True)
+    assert use_cases.apply_volume(audio, hs, level=42) == Volume(42, True)
+    assert audio.changes == [(hs.id, "muted", True), (hs.id, "level", 42)]
+    with pytest.raises(InvalidValue):
+        use_cases.apply_volume(audio, hs, level=101)
 
 
 def test_mute_on_off_and_toggle():

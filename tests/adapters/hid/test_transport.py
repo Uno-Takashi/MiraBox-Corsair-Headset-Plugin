@@ -71,11 +71,25 @@ def test_replies_meant_for_someone_else_are_skipped():
     assert transport(rx).agreed(0x09, PROP_BATTERY_LEVEL) == 760
 
 
+def test_a_stray_error_reply_does_not_end_the_read():
+    rx = SimulatedReceiver(SimulatedHeadset(760, 2))
+    rx.foreign = [reply(0x01, 0x05)]  # iCUE asked for something the headset does not have; we see the answer
+    b = transport(rx).battery((0x09,))
+    assert b.percent == 76 and b.charge_state == 2
+
+
+def test_a_stray_error_reply_on_the_cable_does_not_turn_it_off():
+    cable = SimulatedCable(SimulatedHeadset(420, CHARGING))
+    cable.foreign = [reply(0x00, 0x05)]  # an error answer to someone else's GET on the headset itself
+    b = transport(cable).battery((0x08, 0x09))
+    assert b.connected and b.percent == 42 and b.charging
+
+
 def test_late_replies_are_drained_before_a_request():
     rx = SimulatedReceiver(SimulatedHeadset(760), chatter=0)
     rx.queue = [reply(0x01, 0x00, 999)] * 3  # stale answers of an earlier request
     t = transport(rx)
-    assert t.get(0x09, PROP_BATTERY_LEVEL) == 760 and rx.queue == []
+    assert t.get(0x09, PROP_BATTERY_LEVEL).value == 760 and rx.queue == []
 
 
 def test_drain_stops_after_a_limit():

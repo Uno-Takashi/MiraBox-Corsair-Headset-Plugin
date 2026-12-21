@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 
 from PIL import Image
@@ -31,6 +32,7 @@ class HeadsetAction(Action):
         self.subscription: Subscription | None = None
         self._image: str | None = None
         self._view = View()
+        self._show_lock = threading.Lock()  # views arrive on the pollers' and the writer's threads
 
     @property
     def device_setting(self) -> str:
@@ -98,11 +100,16 @@ class HeadsetAction(Action):
         self.send_to_property_inspector({"outputs": listed, "error": error})
 
     def show(self, view: View) -> None:
-        self._view = view
-        url = image_url(type(self).draw, view, self.settings.get("label"), self.caption())
-        if url != self._image:  # only send what changed
-            self.set_image(url)
-            self._image = url
+        """Draw and send the picture, one at a time, always from the latest view (a view handed in by a slower
+        thread may already be older than the subscription's)."""
+        with self._show_lock:
+            sub = self.subscription
+            view = sub.view() if sub is not None else view
+            self._view = view
+            url = image_url(type(self).draw, view, self.settings.get("label"), self.caption())
+            if url != self._image:  # only send what changed
+                self.set_image(url)
+                self._image = url
 
     def _result(self, ok: bool) -> None:
         if not ok:

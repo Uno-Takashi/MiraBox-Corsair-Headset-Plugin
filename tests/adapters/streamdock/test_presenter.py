@@ -39,7 +39,7 @@ def test_labels():
 def test_charging_muted_pending_and_off():
     assert presenter.picture(view(Battery(True, 1000, 3))).charging  # full on the cable: the bolt
     assert presenter.picture(view(volume=Volume(45, True))).muted
-    assert presenter.picture(view(pending=Volume(47, False))).volume == 47
+    assert presenter.picture(view(pending_level=47)).volume == 47
     p = presenter.picture(view(OFF))
     assert p.headset_off and p.percent is None
 

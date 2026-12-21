@@ -4,7 +4,10 @@ The battery is read over HID, slowly (`BatteryMonitor.poll_interval`, 30 s), bec
 receiver all the time and a headset that is off costs one timeout per read. The volume is a cheap local call to
 the audio system, read often (`VolumeMonitor.poll_interval`, 0.5 s), so a knob follows the headset's own volume
 wheel. Changes are serialised: a burst of requests (a fast knob spin) is shown at once and written as one change
-of the last value.
+of the last value. A change sets only what was asked for (the level, or the mute), against what the system has
+at that moment, so a mute press never sets back a level the wheel changed since the last poll. A poll that began
+before a change was asked for or written is dropped. A subscriber that raises is logged and skipped: it never
+stops the polling or the writer.
 
 The `MonitorRegistry` keeps one monitor per setting and hands each key or knob a `Subscription` that combines
 the two into one `View`. A fresh battery reading is passed on to the other battery monitors that show the same
@@ -45,15 +48,24 @@ class BatteryView:
 class VolumeView:
     endpoint: Endpoint | None = None  # the output read last
     volume: Volume | None = None  # its last reading
-    pending: Volume | None = None  # asked for and not yet read back
+    pending_level: int | None = None  # a level asked for and not yet read back
+    pending_muted: bool | None = None  # a mute state asked for and not yet read back
     error: str | None = None  # why there is no reading (no such output, the system refused)
     supported: bool = True  # False: no volume on this system (or this output has no volume control)
     no_output: bool = False  # the output the setting refers to is not there
 
     @property
+    def pending(self) -> bool:
+        return self.pending_level is not None or self.pending_muted is not None
+
+    @property
     def shown(self) -> Volume | None:
-        """The volume to show: the one asked for, else the system's."""
-        return self.pending or self.volume
+        """The volume to show: what was asked for, else the system's."""
+        if self.volume is None:
+            return None
+        level = self.volume.level if self.pending_level is None else self.pending_level
+        muted = self.volume.muted if self.pending_muted is None else self.pending_muted
+        return Volume(level, muted)
 
     @property
     def can_change(self) -> bool:
@@ -160,9 +172,12 @@ class _Poller:
 
     def _publish(self) -> None:
         with self._lock:
-            view, callbacks = self._view, list(self._subscribers.values())
-        for callback in callbacks:
-            callback(view)
+            view, callbacks = self._view, list(self._subscribers.items())
+        for key, callback in callbacks:
+            try:
+                callback(view)
+            except Exception as e:  # one key that cannot be drawn or sent must not stop the others or the poller
+                self._log.error(f"showing {key}: {e!r}")
 
     def _set(self, view: Any) -> None:
         """Store a new view and publish it if it changed (the volume is read twice a second)."""
@@ -284,9 +299,11 @@ class VolumeMonitor(_Poller):
         self.audio = audio
         self._device = device
         self._view = VolumeView()
-        self._pending: Volume | None = None
+        self._want_level: int | None = None  # asked for, not yet written
+        self._want_muted: bool | None = None
         self._callbacks: list[ResultCallback] = []
         self._writing = False
+        self._generation = 0  # counts changes asked for and written: a poll that began before one is dropped
 
     def has_reading(self) -> bool:
         return self.view().volume is not None
@@ -296,6 +313,7 @@ class VolumeMonitor(_Poller):
         with self._lock:
             if self._writing:
                 return  # the writer reads back itself
+            generation = self._generation
         if not self._start():
             return
 
@@ -315,18 +333,26 @@ class VolumeMonitor(_Poller):
                 view = VolumeView(reading.endpoint, reading.volume)
             finally:
                 self._done()
-            with self._lock:
-                if self._writing:
-                    return
-            self._set(view)
+            self._store(view, generation)
 
         self._run(job)
+
+    def _store(self, view: VolumeView, generation: int) -> None:
+        """Keep a poll's view, unless a change was asked for or written since the poll began (that one is newer)."""
+        with self._lock:
+            if self._writing or generation != self._generation:
+                return
+            changed = view != self._view
+            self._view = view
+        if changed:
+            self._publish()
 
     # --- changing the volume ---
     def change(
         self, level: int | None = None, muted: bool | None = None, on_result: ResultCallback | None = None
     ) -> bool:
-        """Ask for a level and / or a mute state. Returns False when it cannot be changed (no output, no reading).
+        """Ask for a level and / or a mute state; only what is given is changed. Returns False when it cannot be
+        changed (no output, no reading).
 
         `on_result(ok)` runs once the change was read back (or failed).
         """
@@ -335,18 +361,22 @@ class VolumeMonitor(_Poller):
             shown = view.shown
             if not view.can_change or shown is None:
                 return False
-            want = Volume(shown.level if level is None else level, shown.muted if muted is None else muted)
-            if want == shown and self._pending is None:
+            same = (level is None or level == shown.level) and (muted is None or muted == shown.muted)
+            if same and not view.pending:
                 return True  # already there: nothing to write
-            self._pending = want
+            if level is not None:
+                self._want_level = level
+            if muted is not None:
+                self._want_muted = muted
             if on_result is not None:
                 self._callbacks.append(on_result)
-            self._view = replace(view, pending=want)
+            self._generation += 1
+            self._view = replace(view, pending_level=self._want_level, pending_muted=self._want_muted)
             start = not self._writing
             self._writing = True
-        self._publish()
         if start:
-            self._run(self._write_loop)
+            self._run(self._write_loop)  # before publishing: a failing subscriber cannot keep it from starting
+        self._publish()
         return True
 
     def move(self, ticks: int, step: int, on_result: ResultCallback | None = None) -> bool:
@@ -357,35 +387,53 @@ class VolumeMonitor(_Poller):
         return self.change(level=stepped(shown.level, ticks, step), on_result=on_result)
 
     def toggle_mute(self, on_result: ResultCallback | None = None) -> bool:
+        """Switch the mute; the level stays as it is."""
         shown = self.view().shown
         if shown is None:
             return False
         return self.change(muted=not shown.muted, on_result=on_result)
 
     def _write_loop(self) -> None:
-        while True:
-            with self._lock:
-                want, endpoint = self._pending, self._view.endpoint
-                if want is None or endpoint is None:
+        done = False
+        try:
+            while True:
+                with self._lock:
+                    level, muted, endpoint = self._want_level, self._want_muted, self._view.endpoint
+                    if (level is None and muted is None) or endpoint is None:
+                        self._writing = False
+                        done = True
+                        return
+                try:
+                    volume, ok = use_cases.apply_volume(self.audio, endpoint, level, muted), True
+                except Exception as e:
+                    self._log.error(f"volume of {endpoint.name}: {e}")
+                    volume, ok = None, False
+                with self._lock:
+                    if self._want_level == level:  # nobody asked for another level meanwhile
+                        self._want_level = None
+                    if self._want_muted == muted:
+                        self._want_muted = None
+                    callbacks: list[ResultCallback] = []
+                    if self._want_level is None and self._want_muted is None:
+                        callbacks, self._callbacks = self._callbacks, []
+                    self._generation += 1
+                    old = self._view
+                    self._view = replace(
+                        old,
+                        volume=volume or old.volume,
+                        pending_level=self._want_level,
+                        pending_muted=self._want_muted,
+                    )
+                self._publish()
+                for callback in callbacks:
+                    try:
+                        callback(ok)
+                    except Exception as e:
+                        self._log.error(f"after the volume change: {e!r}")
+        finally:
+            if not done:  # something unexpected: never leave the writer marked as running
+                with self._lock:
                     self._writing = False
-                    return
-            try:
-                volume = use_cases.apply_volume(self.audio, endpoint, want)
-            except Exception as e:
-                self._log.error(f"volume of {endpoint.name}: {e}")
-                volume, ok = None, False
-            else:
-                ok = True
-            with self._lock:
-                callbacks: list[ResultCallback] = []
-                if self._pending == want:  # nobody asked for another value meanwhile
-                    self._pending = None
-                    callbacks, self._callbacks = self._callbacks, []
-                old = self._view
-                self._view = replace(old, volume=volume or old.volume, pending=self._pending)
-            self._publish()
-            for callback in callbacks:
-                callback(ok)
 
 
 class Subscription:

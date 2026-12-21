@@ -7,8 +7,9 @@ Every frame goes through `Transport.write`, which asks the domain's request gate
 battery level (0x0F) and the charge state (0x10) pass. Before each request, replies still queued (late ones, or
 meant for iCUE) are drained. A reply only counts when it answers a GET on the target asked, and a value only
 when two reads in a row agree, because iCUE's replies (lighting frames, its own GETs) reach every program that
-has the receiver open. A headset that is off, asleep or out of range does not answer at all: the request times
-out (`Silent`), and the battery reading says so.
+has the receiver open; a single error status may be the answer to iCUE's own GET, so it is read again too. A
+headset that is off, asleep or out of range does not answer at all: the request times out (`Silent`), and the
+battery reading says so.
 """
 
 from __future__ import annotations
@@ -21,12 +22,11 @@ from ...domain.battery import Battery
 from ...domain.bragi import (
     PROP_BATTERY_LEVEL,
     PROP_CHARGE_STATE,
+    Reply,
     agree,
     answers,
     get_request,
     parse_reply,
-    reply_value,
-    valid_value,
 )
 from ...domain.errors import BadReply, NotSupported
 from ...domain.gate import request_verdict
@@ -64,20 +64,21 @@ class Transport:
             if not self.dev.read(READ_SIZE, 1):
                 return
 
-    def get(self, target: int, prop: int) -> int:
-        """One GET. Raises Silent if nothing answers in time, BadReply on an error status."""
+    def get(self, target: int, prop: int) -> Reply:
+        """One GET and the first reply that answers a GET on `target` (its status may be an error). Raises Silent
+        if nothing answers in time."""
         self.drain()
         self.write(get_request(target, prop))
         deadline = time.monotonic() + self.timeout
         while time.monotonic() < deadline:
             reply = parse_reply(list(self.dev.read(READ_SIZE, self.read_timeout_ms)))
-            if answers(reply, target):
-                return reply_value(reply, target, prop)
+            if reply is not None and answers(reply, target):
+                return reply
         raise Silent(f"no answer on target 0x{target:02x}")
 
     def agreed(self, target: int, prop: int) -> int:
-        """A value two reads in a row agree on."""
-        return agree(lambda: self.get(target, prop), lambda v: valid_value(prop, v), f"property 0x{prop:02x}")
+        """A value two reads in a row agree on (an error status only counts when it repeats)."""
+        return agree(lambda: self.get(target, prop), target, prop)
 
     def battery(self, targets: tuple[int, ...]) -> Battery:
         """The battery from the first target that answers; `connected=False` when none does.

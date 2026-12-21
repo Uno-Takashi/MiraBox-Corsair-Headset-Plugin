@@ -9,7 +9,7 @@ from corsair_headset.adapters.hid.gateway import HidGateway
 from corsair_headset.adapters.simulator import SimulatedBus, multi_audio, multi_bus, single_audio
 from corsair_headset.adapters.streamdock.actions import action_factory
 from corsair_headset.adapters.streamdock.runtime.plugin import Plugin
-from corsair_headset.application.monitor import MonitorRegistry
+from corsair_headset.application.monitor import MonitorRegistry, View
 from corsair_headset.domain.errors import AudioUnavailable
 
 KNOB = "com.unotakashi.corsairheadset.knob"
@@ -205,6 +205,39 @@ def test_the_same_picture_is_not_sent_twice(rig):
     count = len(rig.ws.images("k"))
     knob.show(knob.subscription.view())
     assert len(rig.ws.images("k")) == count
+
+
+def test_an_older_view_delivered_late_does_not_replace_the_picture(rig):
+    """Views arrive on several threads; the picture is always drawn from the latest one."""
+    knob = rig.appear(KNOB, "k")
+    latest = rig.ws.images("k")[-1]
+    knob.show(View())  # an old view ("nothing read yet") that a slow thread delivers last
+    assert rig.ws.images("k")[-1] == latest
+
+
+def test_pictures_are_drawn_one_at_a_time(rig):
+    import threading
+
+    knob = rig.appear(KNOB, "k")
+    inside, overlaps = [], []
+    original = knob.set_image
+
+    def set_image(url):
+        if inside:
+            overlaps.append(url)
+        inside.append(url)
+        threading.Event().wait(0.01)
+        inside.pop()
+        original(url)
+
+    knob.set_image = set_image
+    knob._image = None
+    threads = [threading.Thread(target=knob.show, args=(View(),)) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert overlaps == []
 
 
 def test_calls_before_the_action_appeared(rig):

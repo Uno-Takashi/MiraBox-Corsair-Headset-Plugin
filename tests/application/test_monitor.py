@@ -42,8 +42,10 @@ def test_the_view():
     v = View(BatteryView(RECEIVER, Battery(True, 1000, 3)), VolumeView(HS, Volume(45, True)))
     assert (v.model, v.percent, v.charging, v.headset_off, v.level, v.muted) == ("HS80", 100, True, False, 45, True)
     assert View(BatteryView(RECEIVER, OFF)).headset_off
-    pending = VolumeView(HS, Volume(45, False), pending=Volume(47, False))
-    assert pending.shown == Volume(47, False) and pending.can_change
+    pending = VolumeView(HS, Volume(45, False), pending_level=47)
+    assert pending.shown == Volume(47, False) and pending.can_change and pending.pending
+    assert VolumeView(HS, Volume(45, False), pending_muted=True).shown == Volume(45, True)
+    assert not VolumeView(HS, Volume(45, False)).pending and VolumeView().shown is None
     assert not VolumeView(HS, Volume(45, False), supported=False).can_change
     assert not VolumeView(None, Volume(45, False)).can_change
 
@@ -206,7 +208,7 @@ def test_turning_and_muting_are_serialised():
     jobs.run()
     assert m.move(1, 2, results.append)
     assert m.move(1, 2, results.append)  # a fast spin: shown at once, written once
-    assert m.view().shown == Volume(48, False) and seen[-1].pending == Volume(48, False)
+    assert m.view().shown == Volume(48, False) and seen[-1].pending_level == 48
     m.refresh()  # no reading while writing
     jobs.run()
     assert audio.changes == [(HS.id, "level", 48)] and results == [True, True]
@@ -261,6 +263,24 @@ def test_a_value_asked_for_while_writing_is_written_next():
     assert [c[2] for c in audio.changes] == [50, 60] and results == [True, True]
 
 
+def test_a_mute_asked_for_while_writing_is_written_next():
+    registry, _, audio, jobs, _ = rig()
+    m = registry.volume("", "")
+    m.refresh()
+    jobs.run()
+    m.change(muted=True)
+    original = audio.set_muted
+
+    def slow(endpoint_id, muted):
+        original(endpoint_id, muted)
+        if muted:
+            m.change(muted=False)  # pressed again meanwhile
+
+    audio.set_muted = slow
+    jobs.run()
+    assert audio.changes == [(HS.id, "muted", True), (HS.id, "muted", False)] and not m.view().pending
+
+
 def test_a_failed_change_shows_the_last_reading_and_reports_it():
     registry, _, audio, jobs, log = rig()
     m, results = registry.volume("", ""), []
@@ -282,9 +302,115 @@ def test_a_read_that_finishes_while_writing_is_dropped():
     m.change(level=10)  # ...and a change starts before it runs
     audio.volumes[HS.id] = Volume(99, False)
     jobs.queue[0]()  # the read: dropped, the writer reads back itself
-    assert m.view().pending == Volume(10, False)
+    assert m.view().pending_level == 10
     jobs.run()
     assert m.view().volume == Volume(10, False)
+
+
+def test_a_failing_subscriber_does_not_stop_the_writer_or_the_polling():
+    """A subscriber that raises (setImage on a closed socket) must not leave the writer marked as running."""
+    registry, _, audio, jobs, log = rig()
+    m, calls = registry.volume("", ""), []
+
+    def failing(view):
+        calls.append(view)
+        if len(calls) == 4:  # the write loop's publish
+            raise RuntimeError("send failed")
+
+    m.subscribe("k", failing, FakeScheduler())
+    jobs.run()
+    assert m.move(1, 2)
+    jobs.run()
+    assert audio.changes == [(HS.id, "level", 46)] and not m._writing
+    assert ("error", f"showing k: {RuntimeError('send failed')!r}") in log.lines
+    audio.volumes[HS.id] = Volume(70, False)  # the headset's wheel
+    m.refresh()
+    jobs.run()
+    assert m.view().shown == Volume(70, False)  # polling goes on
+    assert m.move(1, 2)
+    jobs.run()
+    assert audio.changes[-1] == (HS.id, "level", 72)
+
+
+def test_a_failing_result_callback_is_logged():
+    registry, _, audio, jobs, log = rig()
+    m = registry.volume("", "")
+    m.refresh()
+    jobs.run()
+
+    def broken(ok):
+        raise RuntimeError("alert failed")
+
+    m.change(level=10, on_result=broken)
+    jobs.run()
+    assert audio.volumes[HS.id] == Volume(10, False) and not m._writing
+    assert log.lines[-1][0] == "error" and "alert failed" in log.lines[-1][1]
+
+
+def test_the_writer_is_never_left_marked_as_running():
+    registry, _, audio, jobs, _ = rig()
+    m = registry.volume("", "")
+    m.refresh()
+    jobs.run()
+
+    class Exploding:
+        def error(self, message):
+            raise SystemError("the log is gone")
+
+    m._log = Exploding()
+    audio.fail_writes = AudioUnavailable("refused")
+    m.change(level=10)
+    try:
+        jobs.run()
+    except SystemError:
+        pass
+    assert not m._writing
+
+
+def test_a_mute_press_keeps_a_level_changed_meanwhile():
+    """The wheel moved 45 -> 60 after the last poll; a mute press must not set the level back."""
+    registry, _, audio, jobs, _ = rig()
+    m = registry.volume("", "")
+    m.refresh()
+    jobs.run()
+    audio.volumes[HS.id] = Volume(60, False)
+    assert m.toggle_mute()
+    jobs.run()
+    assert audio.volumes[HS.id] == Volume(60, True) and audio.changes == [(HS.id, "muted", True)]
+
+
+def test_turning_keeps_a_mute_set_elsewhere_meanwhile():
+    """Muted from the keyboard after the last poll; a knob tick must not unmute."""
+    registry, _, audio, jobs, _ = rig()
+    m = registry.volume("", "")
+    m.refresh()
+    jobs.run()
+    audio.volumes[HS.id] = Volume(45, True)
+    assert m.move(1, 2)
+    jobs.run()
+    assert audio.volumes[HS.id] == Volume(46, True) and audio.changes == [(HS.id, "level", 46)]
+
+
+def test_a_poll_that_read_before_a_change_does_not_overwrite_its_read_back():
+    registry, _, audio, jobs, _ = rig()
+    m = registry.volume("", "")
+    m.refresh()
+    jobs.run()
+    original = audio.read_volume
+    raced = []
+
+    def read_volume(endpoint_id):
+        value = original(endpoint_id)  # the poll reads 45...
+        if not raced:
+            raced.append(True)
+            m.change(level=10)  # ...then a knob tick is asked for and written before the poll stores
+            jobs.queue.pop()()
+        return value
+
+    audio.read_volume = read_volume
+    m.refresh()
+    jobs.run()
+    assert m.view().volume == Volume(10, False) and m.view().shown == Volume(10, False)
 
 
 def test_a_volume_monitor_alone():

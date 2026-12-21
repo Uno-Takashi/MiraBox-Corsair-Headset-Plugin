@@ -11,7 +11,7 @@ Reply:   [0] 0x01 report ID, [1] 0x01 = relayed from the headset / 0x00 = from t
 
 A reply does not say which property it answers, and every program that has the receiver open (iCUE) sees
 every reply. So replies to other commands are skipped and a value only counts when two reads in a row agree
-(`agree`).
+(`agree`); a single error status is read again too.
 """
 
 from __future__ import annotations
@@ -80,18 +80,27 @@ def valid_value(prop: int, value: int) -> bool:
     return value <= (LEVEL_MAX if prop == PROP_BATTERY_LEVEL else FULL)
 
 
-def agree(read: Callable[[], int], valid: Callable[[int], bool], what: str, tries: int = 4) -> int:
+def agree(read: Callable[[], Reply], target: int, prop: int, tries: int = 4) -> int:
     """Read until two valid values in a row agree (a reply may have been meant for someone else).
 
-    Exceptions of `read` (nothing answered) pass through. BadReply when no two reads agreed in `tries`.
+    An error status counts as ours only when the same error comes twice in a row: a single one may be the answer
+    to another program's GET (iCUE's), so it is read again, like a value that cannot be an answer. Exceptions of
+    `read` (nothing answered) pass through. BadReply when an error repeats or no two reads agreed in `tries`.
     """
-    last = None
+    last_value: int | None = None
+    last_error: int | None = None
     for _ in range(tries):
-        value = read()
-        if valid(value):
-            if value == last:
-                return value
-            last = value
+        reply = read()
+        if reply.status != STATUS_OK:
+            if reply.status == last_error:
+                reply_value(reply, target, prop)  # raises BadReply
+            last_error, last_value = reply.status, None
+            continue
+        last_error = None
+        if valid_value(prop, reply.value):
+            if reply.value == last_value:
+                return reply.value
+            last_value = reply.value
         else:
-            last = None
-    raise BadReply(f"{what}: no two reads agreed")
+            last_value = None
+    raise BadReply(f"property 0x{prop:02x}: no two reads agreed")
