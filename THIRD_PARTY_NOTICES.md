@@ -46,8 +46,31 @@ project's implementation is its own, and the facts are documented in [docs/proto
 - [jurkovic-nikola/OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) (GPL-3.0): `src/devices/headsetdongle`,
   `src/devices/hs80rgbW`, `src/devices/hs80rgbWU`.
 
-## Bundled libraries
+## Bundled in the release binaries
 
-The release binaries bundle the Python runtime and these libraries, under their own licenses: hidapi (the cython
-hidapi package, BSD-style / GPL-3.0 / original HIDAPI license, at the user's choice), Pillow (MIT-CMU),
-websocket-client (Apache-2.0) and, in the Windows binaries, comtypes (MIT).
+The release binaries (`CorsairHeadset.exe` / `CorsairHeadset`, the plugin; `corsair-headset`, the command line) are
+built with PyInstaller and contain, unmodified, the following software under its own licence. Every plugin zip and
+command line archive carries this file and [LICENSE](LICENSE). The sources are at the addresses given; to use other
+versions of these libraries, build the binaries yourself from this repository (see docs/development.md, "Building").
+
+| Software | Licence | In | Source |
+|---|---|---|---|
+| Python 3.12 (interpreter and standard library) | Python Software Foundation License 2.0 | all | <https://www.python.org/> |
+| PyInstaller bootloader | GPL-2.0 with the bootloader exception (the built programs may use any licence) | all | <https://github.com/pyinstaller/pyinstaller> |
+| hidapi (cython-hidapi, with libhidapi) | BSD-3-Clause, GPL-3.0 or the original HIDAPI licence, at the user's choice | all | <https://github.com/trezor/cython-hidapi> |
+| OpenSSL 3 (Windows: `libssl`, `libcrypto`; elsewhere inside Python's `ssl` / `hashlib` modules) | Apache-2.0 | all | <https://www.openssl.org/> |
+| libffi (for `ctypes`) | MIT | all | <https://github.com/libffi/libffi> |
+| Microsoft Visual C++ runtime (`VCRUNTIME140.dll`; Windows) | Microsoft Visual C++ Redistributable licence | all on Windows | <https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist> |
+| comtypes | MIT | Windows | <https://github.com/enthought/comtypes> |
+| Pillow | MIT-CMU (HPND) | the plugin | <https://github.com/python-pillow/Pillow> |
+| Pillow's bundled libraries: FreeType, libjpeg-turbo, libpng, zlib, libwebp, libtiff, Little CMS, OpenJPEG, HarfBuzz, libavif, Brotli, Zstandard, XZ Utils | FreeType Project License (or GPL-2.0), IJG / BSD-3-Clause / zlib, libpng, zlib, BSD-3-Clause, libtiff, MIT, BSD-2-Clause, MIT, BSD-2-Clause, MIT, BSD-3-Clause, 0BSD | the plugin | listed in Pillow's wheel licence file |
+| websocket-client | Apache-2.0 | the plugin | <https://github.com/websocket-client/websocket-client> |
+| libusb-1.0 (Linux) | LGPL-2.1-or-later | the Linux command line | <https://github.com/libusb/libusb> |
+| libudev (systemd; Linux) | LGPL-2.1-or-later | the Linux command line | <https://github.com/systemd/systemd> |
+| libblkid, libmount (util-linux; Linux) | LGPL-2.1-or-later | the Linux command line | <https://github.com/util-linux/util-linux> |
+| libuuid (util-linux; Linux) | BSD-3-Clause | the Linux command line | <https://github.com/util-linux/util-linux> |
+| libselinux (Linux) | public domain | the Linux command line | <https://github.com/SELinuxProject/selinux> |
+| PCRE2 (`libpcre2-8`; Linux) | BSD-3-Clause with the PCRE2 exception | the Linux command line | <https://github.com/PCRE2Project/pcre2> |
+| libgcc_s (Linux) | GPL-3.0 with the GCC Runtime Library Exception | the Linux command line | <https://gcc.gnu.org/> |
+
+The Linux libraries come with the hidapi wheel (`hidapi.libs`), which links its `hid` module against libusb.

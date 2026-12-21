@@ -212,8 +212,8 @@ commit the results.
    `src/corsair_headset/_version.py` (and `uv lock`; `tests/test_versions.py` checks they agree), and add a section to
    `CHANGELOG.md` (`## [x.y.z] - YYYY-MM-DD`).
 2. Commit, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-3. The release workflow (`release.yml`, which calls `build.yml`) builds and tests the plugin binaries on Windows and
-   macOS and the command line on Windows, macOS and Linux, checks that the tag matches the versions, assembles the
+3. The release workflow (`release.yml`) runs the same lint, tests and image check as CI on the tagged commit
+   (`test.yml`), and (`build.yml`) builds and tests the plugin binaries on Windows and macOS and the command line on Windows, macOS and Linux, checks that the tag matches the versions, assembles the
    plugin zip, and publishes a GitHub release with the files, `SHA256SUMS.txt` and build provenance attestations,
    using the CHANGELOG section as the notes.
 4. Check the release: the five files are there, `sha256sum -c SHA256SUMS.txt` passes on a download, and
