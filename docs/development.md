@@ -117,7 +117,8 @@ system; `CORSAIR_HEADSET_SIMULATOR=multi` simulates several devices (a receiver 
 receiver whose headset is off, an HS80 charging on its cable, and their outputs next to the speakers).
 `CORSAIR_HEADSET_SIMULATOR=hid-only` simulates the receiver but uses the real audio system (the end-to-end
 `audio_check` uses it to read the real outputs); the command line's `--simulator` never uses it. Only these names
-turn the simulator on: any other value (`0`, `false`) means the real devices. This works on any OS, also inside Stream Dock, which is handy to try
+turn the simulator on; unset, `0`, `false`, `no` and `off` mean the real devices, and any other value (a typo such
+as `mutli`) is refused: the command line exits with 2 and the plugin logs it and does not start. This works on any OS, also inside Stream Dock, which is handy to try
 the pictures, the lists and the controls without a headset.
 
 ## Using the library

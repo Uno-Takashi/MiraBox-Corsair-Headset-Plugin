@@ -157,7 +157,7 @@ mute: on
 | `corsair-headset status [--device ID] [--output auto\|default\|ID] [--json]` | battery, charge state, volume, mute and output |
 | `corsair-headset volume [0-100 \| +N \| -N] [--device ID] [--output ...] [--json]` | show the volume, or set it |
 | `corsair-headset mute [on \| off \| toggle] [--device ID] [--output ...] [--json]` | show the mute, or switch it |
-| `corsair-headset --simulator ...` | the same on a simulated headset and audio system, always both (also `CORSAIR_HEADSET_SIMULATOR=1`, or `=multi`; other values mean the real devices) |
+| `corsair-headset --simulator ...` | the same on a simulated headset and audio system, always both (also `CORSAIR_HEADSET_SIMULATOR=1`, or `=multi`; `0`, `false`, `no` or `off` mean the real devices, any other value is refused) |
 | `corsair-headset --version` | the version |
 
 Exit codes: `0` done, `2` usage, `3` no device (or not the one asked for), `4` the headset does not answer (off or
