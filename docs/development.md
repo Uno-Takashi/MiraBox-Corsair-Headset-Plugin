@@ -116,7 +116,8 @@ HS80 receiver with its headset on at 76 %, its output at 45 % as the default) in
 system; `CORSAIR_HEADSET_SIMULATOR=multi` simulates several devices (a receiver with its headset on, a second
 receiver whose headset is off, an HS80 charging on its cable, and their outputs next to the speakers).
 `CORSAIR_HEADSET_SIMULATOR=hid-only` simulates the receiver but uses the real audio system (the end-to-end
-`audio_check` uses it to read the real outputs). This works on any OS, also inside Stream Dock, which is handy to try
+`audio_check` uses it to read the real outputs); the command line's `--simulator` never uses it. Only these names
+turn the simulator on: any other value (`0`, `false`) means the real devices. This works on any OS, also inside Stream Dock, which is handy to try
 the pictures, the lists and the controls without a headset.
 
 ## Using the library
