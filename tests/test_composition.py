@@ -33,7 +33,7 @@ def test_the_backend_and_audio_choice():
 
 
 def test_only_known_scenario_names_turn_the_simulator_on():
-    for off in ("", "0", "false", "no", "off", "yes"):
+    for off in ("", "0", "false", "no", "off", " OFF "):
         assert isinstance(library.default_backend({library.SIMULATOR_ENV: off}), HidapiBackend), off
         assert isinstance(library.default_audio({library.SIMULATOR_ENV: off}, "linux"), UnsupportedAudio), off
     for on in ("1", "multi", " Multi "):
@@ -95,3 +95,25 @@ def test_main_ends_when_the_connection_is_refused_before_it_is_watched(monkeypat
     t.start()
     t.join(5)
     assert not t.is_alive()
+
+
+def test_an_unknown_simulator_value_is_refused_rather_than_using_the_real_hardware():
+    import pytest
+
+    for typo in ("true", "mutli", "hid_only", "yes"):
+        with pytest.raises(library.SimulatorSetting, match=typo):
+            library.default_backend({library.SIMULATOR_ENV: typo})
+        with pytest.raises(library.SimulatorSetting):
+            library.default_audio({library.SIMULATOR_ENV: typo}, "linux")
+
+
+def test_the_plugin_refuses_to_start_with_an_unknown_simulator_value(monkeypatch):
+    import pytest
+
+    errors = []
+    monkeypatch.setenv("CORSAIR_HEADSET_SIMULATOR", "mutli")
+    monkeypatch.setattr(plugin_main.Logger, "error", classmethod(lambda cls, m: errors.append(m)))
+    monkeypatch.setattr(plugin_main, "Plugin", lambda *a, **k: pytest.fail("connected anyway"))
+    with pytest.raises(SystemExit) as e:
+        plugin_main.main(["-port", "1", "-pluginUUID", "u", "-registerEvent", "r", "-info", "{}"], startup_delay=0)
+    assert e.value.code == 2 and "mutli" in errors[0]

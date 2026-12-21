@@ -82,13 +82,11 @@ def test_only_a_discovered_vendor_collection_is_opened():
     bus = SimulatedBus(rx)
     gateway = HidGateway(bus)
     events = next(p for c, p in rx.paths.items() if c == (0xFF42, 2))
-    for forged in (
-        DeviceInfo("x", events, 0x0A6B),
-        DeviceInfo("y", rx.path, 0x0A69),
-        DeviceInfo("z", b"other", 0x0A6B),
-    ):
+    for forged in (DeviceInfo("x", events, 0x0A6B), DeviceInfo("y", rx.path, 0x0A69)):
         with pytest.raises(NotSupported, match="not the vendor collection"):
             gateway.read_battery(forged)
+    with pytest.raises(NoReceiver, match="no longer connected"):  # a path that is not there at all
+        gateway.read_battery(DeviceInfo("z", b"other", 0x0A6B))
     assert rx.opened == 0 and bus.sent == []
 
 
@@ -132,3 +130,25 @@ def test_the_hidapi_backend_without_the_library(monkeypatch):
     monkeypatch.setitem(sys.modules, "hid", None)
     with pytest.raises(NoReceiver, match="hid library missing"):
         HidapiBackend().enumerate()
+
+
+def test_a_device_unplugged_while_another_monitor_discovers_is_no_longer_connected():
+    """The first device found was pulled and the gateway rediscovered meanwhile: read the next device."""
+    from corsair_headset.application import use_cases
+
+    rx = SimulatedReceiver(SimulatedHeadset(760), serial="R1")
+    cable = SimulatedCable(SimulatedHeadset(420, 1), serial="C1")
+    bus = SimulatedBus(rx, cable)
+    gateway = HidGateway(bus)
+    original, calls = gateway.read_battery, []
+
+    def read_battery(device):
+        if not calls:
+            calls.append(device)
+            bus.unplug(rx)  # the receiver is pulled...
+            gateway.discover()  # ...and the property inspector's device list discovers on the same gateway
+        return original(device)
+
+    gateway.read_battery = read_battery
+    reading = use_cases.read_battery(gateway, "")
+    assert reading.device.pid == 0x0A69 and reading.battery.percent == 42

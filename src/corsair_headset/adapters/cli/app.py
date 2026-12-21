@@ -308,13 +308,16 @@ def main(
     out, err = out or sys.stdout, err or sys.stderr
     args = build_parser().parse_args(argv)
     if backend is None or audio is None:
-        from ...library import SIMULATOR_ENV, default_audio, default_backend
+        from ...library import SIMULATOR_ENV, SimulatorSetting, default_audio, default_backend
 
         environ = dict(os.environ)
         if args.simulator and environ.get(SIMULATOR_ENV, "").strip().lower() != "multi":
             environ[SIMULATOR_ENV] = "1"  # fully simulated, whatever was exported (never "hid-only": real audio)
-        backend = backend or default_backend(environ)
-        audio = audio or default_audio(environ)
+        try:
+            backend = backend or default_backend(environ)
+            audio = audio or default_audio(environ)
+        except SimulatorSetting as e:
+            return _error(err, str(e), EXIT_USAGE)
     try:
         return args.run(HidGateway(backend), audio, args, out)
     except NoReceiver as e:

@@ -5,7 +5,8 @@ Stream Dock starts the plugin as:
 CorsairHeadset.exe -port <port> -pluginUUID <uuid> -registerEvent <event> -info <json>
 
 The HID backend is hidapi and the audio gateway the system's, or the simulated ones when
-CORSAIR_HEADSET_SIMULATOR is set (see `library`).
+CORSAIR_HEADSET_SIMULATOR names a scenario (see `library`); with a value that is neither a scenario nor off, the
+plugin logs it and does not start rather than touch the real hardware.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from .adapters.streamdock.runtime.logger import Logger
 from .adapters.streamdock.runtime.plugin import Plugin
 from .application.monitor import MonitorRegistry, start_thread
 from .application.ports import AudioGateway
-from .library import default_audio, default_backend
+from .library import SimulatorSetting, default_audio, default_backend
 
 
 def build_plugin(
@@ -50,6 +51,10 @@ def main(argv: Sequence[str] | None = None, startup_delay: float = 1.0) -> None:
     args = parse_args(argv)
     Logger.info("plugin start")
     time.sleep(startup_delay)  # as the SDK does: give Stream Dock a moment before connecting
-    plugin = build_plugin(args.port, args.pluginUUID, args.registerEvent)
+    try:
+        plugin = build_plugin(args.port, args.pluginUUID, args.registerEvent)
+    except SimulatorSetting as e:
+        Logger.error(f"not starting: {e}")
+        raise SystemExit(2) from e
     plugin.stopped.wait()  # set by the runtime however the connection ends, even before this line runs
     Logger.info("plugin stopped")

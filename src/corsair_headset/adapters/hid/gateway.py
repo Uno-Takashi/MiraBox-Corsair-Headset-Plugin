@@ -63,6 +63,7 @@ class HidGateway:
         self.backend = backend
         self.timing = {**DEFAULT_TIMING, **getattr(backend, "timing", {})}
         self._allowed: dict[bytes, int] = {}  # address -> PID of the vendor collections the last discovery found
+        self._present: set[bytes] = set()  # every HID path the last discovery listed (any vendor, any collection)
 
     def discover(self) -> list[DeviceInfo]:
         """The vendor collection of every receiver and cabled headset plugged in (nothing is sent)."""
@@ -86,6 +87,7 @@ class HidGateway:
                 FoundDevice(path, e["product_id"], e.get("product_string") or "", e.get("serial_number") or "")
             )
         self._allowed = {f.address: f.pid for f in found}
+        self._present = {e["path"] for e in entries if e.get("path")}
         return build_devices(found)
 
     def read_battery(self, device: DeviceInfo) -> Battery:
@@ -96,6 +98,8 @@ class HidGateway:
         """
         if self._allowed.get(device.address) != device.pid:
             self.discover()
+            if device.address not in self._present:  # unplugged (another discovery may have noticed it first)
+                raise NoReceiver(f"{device.name} is no longer connected")
             if self._allowed.get(device.address) != device.pid:
                 raise NotSupported(f"{device.name}: not the vendor collection of a device in the device table")
         with lock:

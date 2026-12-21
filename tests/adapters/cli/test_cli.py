@@ -228,3 +228,10 @@ def test_as_a_subprocess():
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["battery"]["percent"] == 76
+
+
+def test_an_unknown_simulator_value_is_a_usage_error(monkeypatch):
+    monkeypatch.setenv("CORSAIR_HEADSET_SIMULATOR", "mutli")
+    err = io.StringIO()
+    assert app.main(["status"], io.StringIO(), err) == app.EXIT_USAGE
+    assert "CORSAIR_HEADSET_SIMULATOR" in err.getvalue() and "mutli" in err.getvalue()

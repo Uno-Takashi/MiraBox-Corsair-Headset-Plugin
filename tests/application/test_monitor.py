@@ -2,6 +2,8 @@
 
 import threading
 
+import pytest
+
 from corsair_headset.application.monitor import (
     BATTERY_KEY,
     VOLUME_KEY,
@@ -481,3 +483,46 @@ def test_list_devices_and_outputs():
 
 def test_endpoint_ids_are_strings():
     assert isinstance(Endpoint("a", "b").id, str)
+
+
+def test_a_failing_first_view_still_starts_the_polling():
+    registry, _, _, jobs, log = rig()
+    m, scheduler = registry.volume("", ""), FakeScheduler()
+
+    def boom(view):
+        raise RuntimeError("setImage on a closed socket")
+
+    m.subscribe("k1", boom, scheduler)
+    assert m.poll_key in scheduler.intervals and log.lines[-1][0] == "error"
+    jobs.run()
+    assert m.view().volume == Volume(45, False)
+
+
+def test_a_writer_that_died_leaves_no_leftover_change():
+    registry, _, audio, jobs, _ = rig()
+    m = registry.volume("", "")
+    m.refresh()
+    jobs.run()
+    results = []
+
+    class Exploding:
+        def error(self, message):
+            raise SystemError("the log is gone")
+
+        warning = info = error
+
+    good_log = m._log
+    m._log = Exploding()
+    audio.fail_writes = AudioUnavailable("refused")
+    def raising(ok):
+        raise RuntimeError("alert failed too")
+
+    m.change(level=10, on_result=raising)
+    m.change(level=10, on_result=results.append)
+    with pytest.raises(SystemError):
+        jobs.run()
+    assert results == [False] and not m.view().pending and m._want_level is None
+    m._log, audio.fail_writes = good_log, None
+    assert m.toggle_mute()
+    jobs.run()
+    assert audio.changes == [(HS.id, "muted", True)]  # not the level 10 nobody asks for any more

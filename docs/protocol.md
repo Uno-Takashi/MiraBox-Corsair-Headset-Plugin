@@ -72,7 +72,9 @@ iCUE talks to the headset all the time (lighting frames, command `0x06`, many pe
    hidapi), at most 64.
 2. After the request, replies are read until one answers a GET from the expected source; others are skipped.
 3. A value counts only when two reads in a row agree, and only when it can be an answer to that property (a level
-   above 1000 or a charge state above 3 was meant for another request). Four reads at most.
+   above 1000 or a charge state above 3 was meant for another request). An error status is read again the same
+   way: a single one may be the answer to iCUE's own GET, so it only counts (no such property, or another error)
+   when the same error comes twice in a row. At most four reads per property.
 4. One request at a time per process (a process-wide lock).
 
 The headset answered in 0.15 to 0.25 s here with iCUE busy; the library waits up to 1 s for each answer.

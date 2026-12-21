@@ -154,10 +154,10 @@ class _Poller:
             first = not self._subscribers
             self._subscribers[key] = callback
             view = self._view
-        callback(view)
-        if first:
+        if first:  # before the first view: a key that cannot be drawn must not keep the polling from starting
             self._scheduler = scheduler
             scheduler.set_interval(self.poll_key, self.poll_interval * 1000, self.refresh)
+        self._show(key, callback, view)
         if first or not self.has_reading():
             self.refresh()
 
@@ -174,10 +174,13 @@ class _Poller:
         with self._lock:
             view, callbacks = self._view, list(self._subscribers.items())
         for key, callback in callbacks:
-            try:
-                callback(view)
-            except Exception as e:  # one key that cannot be drawn or sent must not stop the others or the poller
-                self._log.error(f"showing {key}: {e!r}")
+            self._show(key, callback, view)
+
+    def _show(self, key: str, callback: Callable[[Any], None], view: Any) -> None:
+        try:
+            callback(view)
+        except Exception as e:  # one key that cannot be drawn or sent must not stop the others or the poller
+            self._log.error(f"showing {key}: {e!r}")
 
     def _set(self, view: Any) -> None:
         """Store a new view and publish it if it changed (the volume is read twice a second)."""
@@ -431,9 +434,17 @@ class VolumeMonitor(_Poller):
                     except Exception as e:
                         self._log.error(f"after the volume change: {e!r}")
         finally:
-            if not done:  # something unexpected: never leave the writer marked as running
+            if not done:  # something unexpected: never leave the writer running, nor a change half asked for
                 with self._lock:
                     self._writing = False
+                    self._want_level = self._want_muted = None
+                    callbacks, self._callbacks = self._callbacks, []
+                    self._view = replace(self._view, pending_level=None, pending_muted=None)
+                for callback in callbacks:
+                    try:
+                        callback(False)
+                    except Exception:  # already failing: the original error is the one to raise
+                        pass
 
 
 class Subscription:

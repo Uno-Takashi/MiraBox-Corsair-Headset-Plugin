@@ -1,8 +1,8 @@
 """The library facade: `discover()`, `open_device()` and `outputs()` wired to the real devices (or the simulator).
 
 This is a composition root for library users: it picks the HID backend (hidapi, or the simulated bus when the
-CORSAIR_HEADSET_SIMULATOR environment variable is set) and the audio gateway (the system's, or the simulated
-one) and hands out application objects.
+CORSAIR_HEADSET_SIMULATOR environment variable names a scenario) and the audio gateway (the system's, or the
+simulated one) and hands out application objects.
 """
 
 from __future__ import annotations
@@ -20,19 +20,33 @@ from .domain.audio import Endpoint
 from .domain.devices import DeviceInfo
 
 # "1" = one receiver with an HS80, "multi" = several devices, "hid-only" = simulated HID with the real audio
-# system (see adapters.simulator.scenarios). Any other value ("0", "false", ...) means the real devices.
+# system (see adapters.simulator.scenarios). Unset, "", "0", "false", "no" or "off" mean the real devices; anything
+# else is refused (a typo must not silently reach the real hardware).
 SIMULATOR_ENV = "CORSAIR_HEADSET_SIMULATOR"
 SCENARIOS = ("1", "multi", "hid-only")
+REAL = ("", "0", "false", "no", "off")
+
+
+class SimulatorSetting(ValueError):
+    """CORSAIR_HEADSET_SIMULATOR names no scenario and does not say "off"."""
 
 
 def _scenario(environ: Mapping[str, str] | None) -> str:
-    """The simulator scenario asked for, or "" (the real devices) when the value is not a known scenario."""
+    """The simulator scenario asked for, or "" for the real devices. Raises SimulatorSetting for anything else."""
     value = (os.environ if environ is None else environ).get(SIMULATOR_ENV, "").strip().lower()
-    return value if value in SCENARIOS else ""
+    if value in REAL:
+        return ""
+    if value not in SCENARIOS:
+        scenarios, off = ", ".join(SCENARIOS), ", ".join(REAL[1:])
+        raise SimulatorSetting(
+            f"{SIMULATOR_ENV}={value!r} is neither a simulator scenario ({scenarios}) nor off ({off})"
+        )
+    return value
 
 
 def default_backend(environ: Mapping[str, str] | None = None) -> HidBackend:
-    """hidapi, or the shared simulated bus when CORSAIR_HEADSET_SIMULATOR is set."""
+    """hidapi, or the shared simulated bus when CORSAIR_HEADSET_SIMULATOR names a scenario (SimulatorSetting for
+    a value that is neither a scenario nor off)."""
     scenario = _scenario(environ)
     if scenario:
         from .adapters.simulator import shared_bus
@@ -42,8 +56,8 @@ def default_backend(environ: Mapping[str, str] | None = None) -> HidBackend:
 
 
 def default_audio(environ: Mapping[str, str] | None = None, platform: str | None = None) -> Any:
-    """The system's audio outputs, or the shared simulated ones when CORSAIR_HEADSET_SIMULATOR is set (but not
-    for "hid-only")."""
+    """The system's audio outputs, or the shared simulated ones when CORSAIR_HEADSET_SIMULATOR names a scenario
+    other than "hid-only" (SimulatorSetting for a value that is neither a scenario nor off)."""
     scenario = _scenario(environ)
     if scenario and scenario != "hid-only":
         from .adapters.simulator import shared_audio
