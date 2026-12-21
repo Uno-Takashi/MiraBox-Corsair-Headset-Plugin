@@ -233,3 +233,24 @@ def test_a_failing_handler_is_logged_and_the_connection_kept(monkeypatch):
     made[0].on_key_up = boom
     plugin.handle({"event": "keyUp", "context": "c", "payload": {}})
     assert errors == ["keyUp on c: RuntimeError('broken')"] and "c" in plugin.actions
+
+
+def test_the_plugin_knows_when_the_connection_ended(monkeypatch):
+    """A refused or closed connection ends run_forever, whether or not on_close was called."""
+    import websocket
+
+    monkeypatch.setattr(websocket.WebSocketApp, "run_forever", lambda self: None)  # refused at once
+    plugin = Plugin(0, "uuid", "registerPlugin", lambda *a: None, connect=True)
+    assert plugin.stopped.wait(2)
+
+
+def test_on_close_is_set_before_connecting(monkeypatch):
+    import websocket
+
+    seen = []
+    monkeypatch.setattr(websocket.WebSocketApp, "run_forever", lambda self: seen.append(self.on_close))
+    plugin = Plugin(0, "uuid", "registerPlugin", lambda *a: None, connect=True)
+    assert plugin.stopped.wait(2) and seen and seen[0] is not None
+    other = Plugin(0, "uuid", "registerPlugin", lambda *a: None, connect=False)
+    other.ws.on_close(other.ws, 1000, "bye")
+    assert other.stopped.is_set()
