@@ -492,3 +492,10 @@ def test_main_writes_the_sources_list(tmp_path):
     out, listing = tmp_path / "L.txt", tmp_path / "SOURCES.json"
     assert licenses.main(["--build", str(build), "--platform", "x", "--out", str(out), "--sources", str(listing)]) == 0
     assert json.loads(listing.read_text()) == []  # nothing vendored with a recorded build in this one
+
+
+def test_the_framework_info_plist_on_a_case_folded_path():
+    """Windows folds the case of paths (os.path.normcase): the framework's Info.plist is still known."""
+    stdlib = licenses.norm(licenses.sysconfig.get_paths()["stdlib"])
+    folded = str(BASE / "Resources" / "Info.plist").lower()
+    assert licenses.python_part("info.plist", "DATA", folded, stdlib) == (None, None)

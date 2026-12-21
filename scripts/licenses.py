@@ -585,7 +585,8 @@ PYTHON_LIBRARIES = tuple(
         (r"libuuid(\.\d+)*\.(dylib|so(\.[\d.]+)?)", "_uuid"),
     )
 )
-INFO_PLIST = re.compile(r"(^|[\\/])Resources[\\/]Info\.plist$")  # the framework build's bundle description
+# The framework build's bundle description (case-insensitive: Windows folds the case of paths).
+INFO_PLIST = re.compile(r"(^|[\\/])Resources[\\/]Info\.plist$", re.IGNORECASE)
 
 
 def python_part(
