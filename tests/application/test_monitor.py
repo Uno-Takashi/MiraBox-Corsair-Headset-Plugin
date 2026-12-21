@@ -514,6 +514,7 @@ def test_a_writer_that_died_leaves_no_leftover_change():
     good_log = m._log
     m._log = Exploding()
     audio.fail_writes = AudioUnavailable("refused")
+
     def raising(ok):
         raise RuntimeError("alert failed too")
 
