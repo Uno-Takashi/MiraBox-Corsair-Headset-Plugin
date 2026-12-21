@@ -180,7 +180,10 @@ class _Poller:
         try:
             callback(view)
         except Exception as e:  # one key that cannot be drawn or sent must not stop the others or the poller
-            self._log.error(f"showing {key}: {e!r}")
+            try:
+                self._log.error(f"showing {key}: {e!r}")
+            except Exception:  # nor a log that fails
+                pass
 
     def _set(self, view: Any) -> None:
         """Store a new view and publish it if it changed (the volume is read twice a second)."""
@@ -440,10 +443,7 @@ class VolumeMonitor(_Poller):
                     self._want_level = self._want_muted = None
                     callbacks, self._callbacks = self._callbacks, []
                     self._view = replace(self._view, pending_level=None, pending_muted=None)
-                try:
-                    self._publish()  # keys stop showing the dropped change
-                except Exception:  # already failing: the original error is the one to raise
-                    pass
+                self._publish()  # keys stop showing the dropped change (publishing never raises)
                 for callback in callbacks:
                     try:
                         callback(False)

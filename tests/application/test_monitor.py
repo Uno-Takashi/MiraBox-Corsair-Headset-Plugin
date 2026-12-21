@@ -558,3 +558,33 @@ def test_keys_stop_showing_a_change_the_dead_writer_dropped():
         jobs.run()
     m._log, audio.fail_writes = good_log, None
     assert seen[-1].shown == Volume(45, False) and not seen[-1].pending
+
+
+def test_a_failing_key_and_a_failing_log_do_not_keep_the_view_from_the_keys_after_them():
+    """The failing key is subscribed first: the keys after it still see that the dead writer's change is gone."""
+    registry, _, audio, jobs, _ = rig()
+    m, seen, broken = registry.volume("", ""), [], []
+
+    def drawing_fails(view):
+        if broken:
+            raise RuntimeError("setImage on a closed socket")
+
+    m.subscribe("first", drawing_fails, FakeScheduler())
+    m.subscribe("k", seen.append, FakeScheduler())
+    jobs.run()
+
+    class Exploding:
+        def error(self, message):
+            raise SystemError("the log is gone")
+
+        warning = info = error
+
+    good_log = m._log
+    m._log = Exploding()
+    audio.fail_writes = AudioUnavailable("refused")
+    m.change(level=10)
+    broken.append(True)
+    with pytest.raises(SystemError, match="the log is gone"):
+        jobs.run()
+    m._log, audio.fail_writes = good_log, None
+    assert seen[-1].shown == Volume(45, False) and not seen[-1].pending
