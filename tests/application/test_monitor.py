@@ -1,0 +1,357 @@
+"""The shared monitors on the in-memory fakes: polling, publishing, sharing, serialised volume changes."""
+
+import threading
+
+from corsair_headset.application.monitor import (
+    BATTERY_KEY,
+    VOLUME_KEY,
+    BatteryMonitor,
+    BatteryView,
+    MonitorRegistry,
+    View,
+    VolumeMonitor,
+    VolumeView,
+    start_thread,
+)
+from corsair_headset.application.ports import NullLog
+from corsair_headset.domain.audio import DEFAULT, Endpoint, Volume
+from corsair_headset.domain.battery import OFF, Battery
+from corsair_headset.domain.errors import AudioUnavailable, BadReply, NoReceiver, NotSupported
+from tests.application.fakes import FakeAudio, FakeGateway, FakeScheduler, Jobs, RecordingLog
+from tests.factories import CABLE_PRODUCT, SPEAKERS, headset_endpoint, make_device
+
+RECEIVER = make_device(address=b"r")
+CABLE = make_device(0x0A69, address=b"c", product=CABLE_PRODUCT)
+ON = Battery(True, 760, 2)
+HS = headset_endpoint(1)
+
+
+def rig(*devices, audio=None):
+    jobs, log = Jobs(), RecordingLog()
+    gateway = FakeGateway(*(devices or ((RECEIVER, ON),)))
+    audio = audio or FakeAudio(SPEAKERS, HS, levels={HS.id: Volume(45, False)})
+    return MonitorRegistry(gateway, audio, jobs, log), gateway, audio, jobs, log
+
+
+# --- the view ---
+
+
+def test_the_view():
+    v = View()
+    assert (v.model, v.percent, v.charging, v.headset_off, v.level, v.muted) == (None, None, False, False, None, False)
+    v = View(BatteryView(RECEIVER, Battery(True, 1000, 3)), VolumeView(HS, Volume(45, True)))
+    assert (v.model, v.percent, v.charging, v.headset_off, v.level, v.muted) == ("HS80", 100, True, False, 45, True)
+    assert View(BatteryView(RECEIVER, OFF)).headset_off
+    pending = VolumeView(HS, Volume(45, False), pending=Volume(47, False))
+    assert pending.shown == Volume(47, False) and pending.can_change
+    assert not VolumeView(HS, Volume(45, False), supported=False).can_change
+    assert not VolumeView(None, Volume(45, False)).can_change
+
+
+def test_start_thread_runs_the_job():
+    done = threading.Event()
+    start_thread(done.set)
+    assert done.wait(2)
+
+
+# --- the battery ---
+
+
+def test_the_first_subscriber_starts_polling_and_the_last_stops_it():
+    registry, gateway, _, jobs, _ = rig()
+    m, scheduler, seen = registry.battery(""), FakeScheduler(), []
+    m.subscribe("a", seen.append, scheduler)
+    assert seen == [BatteryView()] and f"{BATTERY_KEY}:first" in scheduler.intervals
+    assert scheduler.intervals[m.poll_key][0] == 30_000
+    jobs.run()
+    assert seen[-1] == BatteryView(RECEIVER, ON) and m.has_reading()
+    m.subscribe("b", seen.append, scheduler)  # has a reading: no second read
+    assert not jobs.queue
+    m.unsubscribe("a")
+    assert m.poll_key in scheduler.intervals
+    m.unsubscribe("b")
+    m.unsubscribe("never")
+    assert scheduler.intervals == {} and m.subscribers == ()
+
+
+def test_a_poll_under_way_is_not_doubled():
+    registry, gateway, _, jobs, _ = rig()
+    m = registry.battery("")
+    m.refresh()
+    m.refresh()
+    assert len(jobs.queue) == 1
+    jobs.run()
+    assert gateway.reads == [RECEIVER.id]
+
+
+def test_no_receiver_and_odd_replies():
+    registry, gateway, _, jobs, log = rig()
+    m, seen = registry.battery(""), []
+    m.subscribe("a", seen.append, FakeScheduler())
+    jobs.run()
+    gateway.set(RECEIVER, BadReply("no two reads agreed"))
+    m.refresh()
+    jobs.run()
+    assert m.view() == BatteryView(RECEIVER, ON)  # an odd reply keeps the last reading
+    gateway.fail = NoReceiver("unplugged")
+    m.refresh()
+    jobs.run()
+    assert m.view() == BatteryView(error="unplugged")
+    gateway.fail = None
+    gateway.set(RECEIVER, BadReply("odd"))
+    m.refresh()
+    jobs.run()
+    assert m.view() == BatteryView(error="odd")  # nothing to keep
+    assert [kind for kind, _ in log.lines] == ["warning", "warning", "warning"]
+
+
+def test_the_headset_off_is_logged_once_and_its_return_too():
+    registry, gateway, _, jobs, log = rig((RECEIVER, OFF))
+    m = registry.battery("")
+    m.subscribe("a", lambda v: None, FakeScheduler())
+    jobs.run()
+    m.refresh()
+    jobs.run()
+    assert m.view().battery == OFF and len(log.lines) == 1 and "does not answer" in log.lines[0][1]
+    gateway.set(RECEIVER, ON)
+    m.refresh()
+    jobs.run()
+    m.refresh()
+    jobs.run()
+    assert log.lines[1:] == [("info", "HS80 (receiver): battery 76 %, discharging")]
+
+
+def test_a_reading_is_shared_with_monitors_of_the_same_device():
+    registry, gateway, _, jobs, _ = rig((RECEIVER, ON), (CABLE, OFF))
+    first, by_id, other = registry.battery(""), registry.battery(RECEIVER.id), registry.battery(CABLE.id)
+    scheduler = FakeScheduler()
+    for m in (first, by_id, other):
+        m.subscribe("k", lambda v: None, scheduler)
+    jobs.run()
+    gateway.set(RECEIVER, Battery(True, 500, 1))
+    first.refresh()
+    jobs.run()
+    assert by_id.view().battery.percent == 50  # shared
+    assert other.view().battery == OFF  # another device
+    by_id.unsubscribe("k")
+    gateway.set(RECEIVER, Battery(True, 400, 1))
+    first.refresh()
+    jobs.run()
+    assert by_id.view().battery.percent == 50  # nobody shows it: not taken
+    assert registry.battery("") is first
+
+
+# --- the volume ---
+
+
+def test_the_volume_is_read_often_and_published_when_it_changes():
+    registry, _, audio, jobs, _ = rig()
+    m, seen, scheduler = registry.volume("", ""), [], FakeScheduler()
+    m.subscribe("a", seen.append, scheduler)
+    assert scheduler.intervals[f"{VOLUME_KEY}:first|auto"][0] == 500
+    jobs.run()
+    assert seen == [VolumeView(), VolumeView(HS, Volume(45, False))]
+    m.refresh()
+    jobs.run()
+    assert len(seen) == 2  # unchanged: not published again
+    audio.volumes[HS.id] = Volume(60, False)  # the headset's wheel
+    m.refresh()
+    jobs.run()
+    assert seen[-1].volume == Volume(60, False)
+    assert registry.volume("", "") is m
+
+
+def test_the_volume_follows_the_device_the_battery_monitor_found():
+    cable_out = headset_endpoint(2, pid=0x0A69)
+    audio = FakeAudio(HS, cable_out, levels={cable_out.id: Volume(30, True)})
+    registry, gateway, _, jobs, _ = rig((RECEIVER, OFF), (CABLE, ON), audio=audio)
+    battery, volume = registry.battery(""), registry.volume("", "")
+    volume.refresh()
+    jobs.run()
+    assert volume.view().endpoint == HS  # no device yet: any headset output
+    battery.refresh()
+    jobs.run()
+    volume.refresh()
+    jobs.run()
+    assert battery.device() == CABLE and volume.view().endpoint == cable_out
+
+
+def test_volume_errors():
+    registry, _, audio, jobs, log = rig()
+    m = registry.volume("", "gone")
+    m.refresh()
+    jobs.run()
+    assert m.view().no_output and m.view().error == "output gone is not there"
+    audio.fail = AudioUnavailable("refused")
+    m.refresh()
+    jobs.run()
+    assert m.view() == VolumeView(error="refused")
+    audio.fail = NotSupported("linux")
+    m.refresh()
+    jobs.run()
+    assert m.view() == VolumeView(error="linux", supported=False)
+    assert len(log.lines) == 2  # not supported is not a problem worth logging
+    audio.fail = None
+    m2 = registry.volume("", DEFAULT)
+    m2.refresh()
+    jobs.run()
+    assert m2.view().no_output
+
+
+def test_turning_and_muting_are_serialised():
+    registry, _, audio, jobs, _ = rig()
+    m, seen, results = registry.volume("", ""), [], []
+    m.subscribe("a", seen.append, FakeScheduler())
+    assert not m.move(1, 2) and not m.toggle_mute()  # nothing read yet
+    jobs.run()
+    assert m.move(1, 2, results.append)
+    assert m.move(1, 2, results.append)  # a fast spin: shown at once, written once
+    assert m.view().shown == Volume(48, False) and seen[-1].pending == Volume(48, False)
+    m.refresh()  # no reading while writing
+    jobs.run()
+    assert audio.changes == [(HS.id, "level", 48)] and results == [True, True]
+    assert m.view() == VolumeView(HS, Volume(48, False))
+    assert m.toggle_mute(results.append)
+    jobs.run()
+    assert audio.volumes[HS.id] == Volume(48, True) and results[-1] is True
+    assert not m.move(0, 2)
+
+
+def test_a_volume_poll_under_way_is_not_doubled_and_nothing_changes_without_a_reading():
+    registry, _, audio, jobs, _ = rig()
+    m = registry.volume("", "")
+    assert not m.change(level=10)  # nothing read yet
+    m.refresh()
+    m.refresh()
+    assert len(jobs.queue) == 1
+    jobs.run()
+    assert audio.reads == 1
+
+
+def test_null_log():
+    log = NullLog()
+    log.info("a")
+    log.warning("b")
+    log.error("c")
+
+
+def test_asking_for_what_is_there_writes_nothing():
+    registry, _, audio, jobs, _ = rig()
+    m = registry.volume("", "")
+    m.refresh()
+    jobs.run()
+    assert m.change(level=45) and not jobs.queue and audio.changes == []
+
+
+def test_a_value_asked_for_while_writing_is_written_next():
+    registry, _, audio, jobs, _ = rig()
+    m, results = registry.volume("", ""), []
+    m.refresh()
+    jobs.run()
+    m.change(level=50, on_result=results.append)
+    original = audio.set_level
+
+    def slow(endpoint_id, level):
+        original(endpoint_id, level)
+        if level == 50:
+            m.change(level=60, on_result=results.append)  # the knob turned again meanwhile
+
+    audio.set_level = slow
+    jobs.run()
+    assert [c[2] for c in audio.changes] == [50, 60] and results == [True, True]
+
+
+def test_a_failed_change_shows_the_last_reading_and_reports_it():
+    registry, _, audio, jobs, log = rig()
+    m, results = registry.volume("", ""), []
+    m.refresh()
+    jobs.run()
+    audio.fail_writes = AudioUnavailable("device invalidated")
+    m.change(muted=True, on_result=results.append)
+    jobs.run()
+    assert results == [False] and m.view().shown == Volume(45, False)
+    assert log.lines[-1] == ("error", f"volume of {HS.name}: device invalidated")
+
+
+def test_a_read_that_finishes_while_writing_is_dropped():
+    registry, _, audio, jobs, _ = rig()
+    m = registry.volume("", "")
+    m.refresh()
+    jobs.run()
+    m.refresh()  # a read is queued...
+    m.change(level=10)  # ...and a change starts before it runs
+    audio.volumes[HS.id] = Volume(99, False)
+    jobs.queue[0]()  # the read: dropped, the writer reads back itself
+    assert m.view().pending == Volume(10, False)
+    jobs.run()
+    assert m.view().volume == Volume(10, False)
+
+
+def test_a_volume_monitor_alone():
+    jobs = Jobs()
+    m = VolumeMonitor("", "", FakeAudio(HS), jobs)
+    m.refresh()
+    jobs.run()
+    assert m.view().endpoint == HS and m.name == "first|auto"
+    b = BatteryMonitor("", FakeGateway((RECEIVER, ON)), jobs)
+    b.refresh()
+    jobs.run()
+    assert b.view().battery == ON
+
+
+# --- subscriptions and lists ---
+
+
+def test_a_subscription_combines_both_monitors():
+    registry, _, audio, jobs, _ = rig()
+    seen = []
+    sub = registry.subscription("k", "", "", seen.append)
+    sub.start(FakeScheduler())
+    jobs.run()
+    assert seen[-1] == View(BatteryView(RECEIVER, ON), VolumeView(HS, Volume(45, False))) == sub.view()
+    sub.refresh()
+    assert len(jobs.queue) == 2
+    jobs.run()
+    sub.close()
+    audio.volumes[HS.id] = Volume(10, False)
+    sub.volume.refresh()
+    jobs.run()
+    assert seen[-1].volume.volume == Volume(45, False)  # closed: nothing more
+    assert sub.battery.subscribers == () and sub.volume.subscribers == ()
+
+
+def test_late_views_after_close_are_dropped():
+    registry, _, _, jobs, _ = rig()
+    seen = []
+    sub = registry.subscription("k", "", "", seen.append)
+    sub.start(FakeScheduler())
+    sub.close()
+    count = len(seen)
+    sub._on_battery(BatteryView())
+    sub._on_volume(VolumeView())
+    assert len(seen) == count
+
+
+def test_list_devices_and_outputs():
+    registry, gateway, audio, jobs, log = rig()
+    got = []
+    registry.list_devices(got.append)
+    registry.list_outputs("", lambda outputs, error: got.append((outputs, error)))
+    jobs.run()
+    assert [d.name for d in got[0]] == ["HS80 (receiver)"]
+    outputs, error = got[1]
+    assert error is None and [o.headset for o in outputs] == [False, True]
+    gateway.fail = RuntimeError("usb")
+    audio.fail = NotSupported("linux")
+    registry.list_devices(got.append)
+    registry.list_outputs("", lambda outputs, error: got.append((outputs, error)))
+    jobs.run()
+    assert got[2] == [] and got[3] == ([], "linux")
+    audio.fail = RuntimeError("boom")
+    registry.list_outputs("", lambda outputs, error: got.append((outputs, error)))
+    jobs.run()
+    assert got[4] == ([], "boom") and log.lines[-1] == ("warning", "cannot list outputs: boom")
+
+
+def test_endpoint_ids_are_strings():
+    assert isinstance(Endpoint("a", "b").id, str)

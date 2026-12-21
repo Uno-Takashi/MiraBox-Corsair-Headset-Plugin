@@ -1,0 +1,13 @@
+# Corsair HS80 RGB Wireless receiver (1B1C:0A6B) and the HS80 on its cable (1B1C:0A69): let the user at the seat
+# open them, for corsair-headset (hidapi).
+#
+# Install, then unplug and replug the receiver (or the headset's cable):
+#   sudo cp 70-corsair-headset.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+#
+# "uaccess" gives the logged-in user access through systemd-logind (no group, no world-writable node).
+# hidraw: the hidraw backend of hidapi; usb: its libusb backend (the hidapi wheel's `hid` module).
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="0a6b", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="0a69", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="1b1c", ATTR{idProduct}=="0a6b", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="1b1c", ATTR{idProduct}=="0a69", TAG+="uaccess"

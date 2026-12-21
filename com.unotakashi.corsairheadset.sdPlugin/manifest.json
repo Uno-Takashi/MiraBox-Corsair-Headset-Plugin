@@ -1,0 +1,60 @@
+{
+  "Name": "Corsair Headset Plugin",
+  "Version": "0.1.0",
+  "Author": "Uno-Takashi",
+  "Description": "Shows a Corsair wireless headset's battery and volume on a knob or key: turn to change the volume, press to mute. Reads the battery over the USB receiver; no vendor software needed. Unofficial.",
+  "URL": "https://github.com/Uno-Takashi/MiraBox-Corsair-Headset-Plugin",
+  "Icon": "static/img/plugin.png",
+  "Category": "Corsair Headset",
+  "CategoryIcon": "static/img/category.png",
+  "CodePath": "CorsairHeadset.exe",
+  "CodePathWin": "CorsairHeadset.exe",
+  "CodePathMac": "CorsairHeadset",
+  "SDKVersion": 3,
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "11"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.unotakashi.corsairheadset.knob",
+      "Name": "Headset Volume & Battery (knob)",
+      "Tooltip": "The headset's volume and battery in the control bar. Turn to change the volume, press to mute.",
+      "Icon": "static/img/icon-knob.png",
+      "States": [
+        {
+          "Image": "static/img/knob.png"
+        }
+      ],
+      "Controllers": [
+        "Knob"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "PropertyInspectorPath": "propertyInspector/knob.html"
+    },
+    {
+      "UUID": "com.unotakashi.corsairheadset.key",
+      "Name": "Headset Volume & Battery (key)",
+      "Tooltip": "The headset's volume and battery on a key. Press to mute, to turn the volume up or down, or to read again.",
+      "Icon": "static/img/icon-key.png",
+      "States": [
+        {
+          "Image": "static/img/key.png"
+        }
+      ],
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "PropertyInspectorPath": "propertyInspector/key.html"
+    }
+  ]
+}
