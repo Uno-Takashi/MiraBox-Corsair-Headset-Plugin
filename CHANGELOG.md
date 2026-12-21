@@ -34,6 +34,10 @@ All notable changes to this project are documented here. The format follows
 - Release files for Windows, macOS and Linux, built and smoke-tested by GitHub Actions with build provenance: one
   plugin zip with the Windows exe and the macOS (Apple silicon) binary, and the command line for each system. macOS
   and Linux are not yet tested with a real headset.
+- Every archive carries `THIRD_PARTY_LICENSES.txt`, the full licence texts of what its binaries bundle, written at
+  build time; each release also attaches the exact source packages of the libraries the Linux command line bundles
+  from the hidapi wheel (`*.src.rpm`; libusb, libudev, libblkid and libmount are under the LGPL), downloaded and
+  verified against AlmaLinux's signed repository metadata.
 
 [Unreleased]: https://github.com/Uno-Takashi/MiraBox-Corsair-Headset-Plugin/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/Uno-Takashi/MiraBox-Corsair-Headset-Plugin/releases/tag/v0.1.0
