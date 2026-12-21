@@ -63,7 +63,7 @@ class FakeCF:
 class FakeCA:
     def __init__(self, cf, devices, default=0):
         self.cf, self.devices, self.default = cf, devices, default
-        self.get_status = self.set_status = self.list_status = 0
+        self.get_status = self.set_status = self.list_status = self.default_status = 0
         self.sets = []
 
     def AudioObjectHasProperty(self, obj, ref):
@@ -98,6 +98,8 @@ class FakeCA:
                     out[i] = key
             else:
                 assert a.mSelector == mac.DEFAULT_OUTPUT
+                if self.default_status:
+                    return self.default_status
                 out.value = self.default
             return 0
         d = self.devices[obj]
@@ -155,6 +157,12 @@ def test_names_and_strings_that_are_missing():
     assert cf.strings == {}
     ca.devices = {}
     assert audio.outputs() == []
+
+
+def test_no_default_output():
+    audio, ca, _ = rig()
+    ca.default_status = 0x21737973  # '!sys'
+    assert not any(e.is_default for e in audio.outputs())
 
 
 def test_read_the_volume_of_the_main_element():

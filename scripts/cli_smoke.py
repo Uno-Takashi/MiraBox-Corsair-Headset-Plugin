@@ -4,7 +4,8 @@
 
 Needs no hardware. Fails if the binary does not start, PyInstaller left out a module, or an exit code is wrong. The
 last check lists the system's real audio outputs (reads only): it shows that the frozen binary loads its audio
-binding on Windows and macOS, and answers "not supported" (exit 5) on Linux.
+binding on Windows and macOS (a machine whose audio system refuses, exit 7, still passes unless the binding is
+missing), and answers "not supported" (exit 5) on Linux.
 """
 
 from __future__ import annotations
@@ -42,6 +43,11 @@ def main() -> int:
         ("mute", cli("mute", "on"), 0),
         ("outputs (real, read only)", run("outputs", "--json"), real_outputs),
     ]
+    outputs = checks[6][1]
+    if real_outputs == 0 and outputs.returncode == 7 and "audio binding missing" not in outputs.stderr:
+        # The binding loaded, but this machine's audio system refused (a CI runner without audio): that is enough.
+        print(f"note: the audio system answered: {outputs.stderr.strip()}")
+        checks[6] = (checks[6][0], outputs, 7)
     failed = False
     for name, result, want in checks:
         ok = result.returncode == want
@@ -54,7 +60,7 @@ def main() -> int:
         status = json.loads(checks[2][1].stdout)
         assert status["battery"]["percent"] == 76 and status["volume"] == 45
         assert json.loads(checks[3][1].stdout)["volume"] == 30
-        if real_outputs == 0:
+        if checks[6][1].returncode == 0 and real_outputs == 0:
             assert isinstance(json.loads(checks[6][1].stdout), list)
         print("command line smoke test: OK")
     return 1 if failed else 0

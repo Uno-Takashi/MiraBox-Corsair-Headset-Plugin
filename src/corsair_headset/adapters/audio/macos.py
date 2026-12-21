@@ -152,9 +152,12 @@ class MacAudio:
         return self.ca.AudioObjectGetPropertyDataSize(obj, byref(address), 0, None, byref(size)) == 0 and size.value > 0
 
     def _default_output(self) -> int:
+        """The default output's object id, or 0 when there is none (a machine without outputs)."""
         out = c_uint32(0)
-        self._get(SYSTEM_OBJECT, PropertyAddress(DEFAULT_OUTPUT, SCOPE_GLOBAL, ELEMENT_MAIN), out)
-        return out.value
+        address = PropertyAddress(DEFAULT_OUTPUT, SCOPE_GLOBAL, ELEMENT_MAIN)
+        size = c_uint32(ctypes.sizeof(out))
+        status = self.ca.AudioObjectGetPropertyData(SYSTEM_OBJECT, byref(address), 0, None, byref(size), byref(out))
+        return out.value if status == 0 else 0
 
     def _find(self, uid: str) -> int:
         for obj in self._device_ids():
