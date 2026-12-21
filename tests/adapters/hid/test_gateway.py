@@ -73,6 +73,31 @@ def test_a_device_that_cannot_be_opened_or_fails():
     assert bus.receiver.closed == 1
 
 
+def test_only_a_discovered_vendor_collection_is_opened():
+    """DeviceInfo is public: a device built by hand must not make the gateway open any HID path."""
+    from corsair_headset.domain.devices import DeviceInfo
+    from corsair_headset.domain.errors import NotSupported
+
+    rx = SimulatedReceiver(SimulatedHeadset())
+    bus = SimulatedBus(rx)
+    gateway = HidGateway(bus)
+    events = next(p for c, p in rx.paths.items() if c == (0xFF42, 2))
+    for forged in (
+        DeviceInfo("x", events, 0x0A6B),
+        DeviceInfo("y", rx.path, 0x0A69),
+        DeviceInfo("z", b"other", 0x0A6B),
+    ):
+        with pytest.raises(NotSupported, match="not the vendor collection"):
+            gateway.read_battery(forged)
+    assert rx.opened == 0 and bus.sent == []
+
+
+def test_a_device_found_by_another_gateway_is_checked_again():
+    bus = SimulatedBus.single(level=500)
+    [device] = HidGateway(bus).discover()
+    assert HidGateway(bus).read_battery(device).percent == 50
+
+
 def test_listing_fails():
     class Backend:
         def enumerate(self):

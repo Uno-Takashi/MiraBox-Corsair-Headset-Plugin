@@ -13,7 +13,7 @@ from typing import Any, Protocol
 
 from ...domain.battery import Battery
 from ...domain.devices import VID, DeviceInfo, FoundDevice, build_devices
-from ...domain.errors import NoReceiver
+from ...domain.errors import NoReceiver, NotSupported
 from ...domain.gate import open_verdict
 from .transport import Transport, lock
 
@@ -62,6 +62,7 @@ class HidGateway:
     def __init__(self, backend: HidBackend):
         self.backend = backend
         self.timing = {**DEFAULT_TIMING, **getattr(backend, "timing", {})}
+        self._allowed: dict[bytes, int] = {}  # address -> PID of the vendor collections the last discovery found
 
     def discover(self) -> list[DeviceInfo]:
         """The vendor collection of every receiver and cabled headset plugged in (nothing is sent)."""
@@ -84,10 +85,19 @@ class HidGateway:
             found.append(
                 FoundDevice(path, e["product_id"], e.get("product_string") or "", e.get("serial_number") or "")
             )
+        self._allowed = {f.address: f.pid for f in found}
         return build_devices(found)
 
     def read_battery(self, device: DeviceInfo) -> Battery:
-        """Open the device, ask for the battery level and the charge state, close it."""
+        """Open the device, ask for the battery level and the charge state, close it.
+
+        Only an address that discovery found (with the open rule of `domain.gate`) is opened: a `DeviceInfo` made
+        by hand, or found by another gateway and since unplugged, is checked against a fresh discovery first.
+        """
+        if self._allowed.get(device.address) != device.pid:
+            self.discover()
+            if self._allowed.get(device.address) != device.pid:
+                raise NotSupported(f"{device.name}: not the vendor collection of a device in the device table")
         with lock:
             dev = _wrap(lambda: self.backend.open(device.address), f"cannot open {device.name}")
             try:

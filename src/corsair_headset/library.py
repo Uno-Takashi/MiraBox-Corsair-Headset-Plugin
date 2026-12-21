@@ -20,12 +20,15 @@ from .domain.audio import Endpoint
 from .domain.devices import DeviceInfo
 
 # "1" = one receiver with an HS80, "multi" = several devices, "hid-only" = simulated HID with the real audio
-# system (see adapters.simulator.scenarios).
+# system (see adapters.simulator.scenarios). Any other value ("0", "false", ...) means the real devices.
 SIMULATOR_ENV = "CORSAIR_HEADSET_SIMULATOR"
+SCENARIOS = ("1", "multi", "hid-only")
 
 
 def _scenario(environ: Mapping[str, str] | None) -> str:
-    return (os.environ if environ is None else environ).get(SIMULATOR_ENV, "")
+    """The simulator scenario asked for, or "" (the real devices) when the value is not a known scenario."""
+    value = (os.environ if environ is None else environ).get(SIMULATOR_ENV, "").strip().lower()
+    return value if value in SCENARIOS else ""
 
 
 def default_backend(environ: Mapping[str, str] | None = None) -> HidBackend:

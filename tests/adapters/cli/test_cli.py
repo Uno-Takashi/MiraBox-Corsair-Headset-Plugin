@@ -40,7 +40,7 @@ def test_list():
     code, out, _ = cli("list", bus=SimulatedBus())
     assert code == app.EXIT_NO_DEVICE and "no Corsair headset receiver" in out
     code, out, _ = cli("list", "--json", bus=SimulatedBus())
-    assert code == 0 and json.loads(out) == []
+    assert code == app.EXIT_NO_DEVICE and json.loads(out) == []  # the same exit code as the plain list
 
 
 def test_outputs():
@@ -194,6 +194,21 @@ def test_the_environment_chooses_the_simulator(monkeypatch):
     monkeypatch.setenv("CORSAIR_HEADSET_SIMULATOR", "multi")
     out = io.StringIO()
     assert app.main(["list"], out, io.StringIO()) == 0 and len(out.getvalue().splitlines()) == 3
+
+
+def test_simulator_always_simulates_the_audio_too(monkeypatch):
+    """An exported CORSAIR_HEADSET_SIMULATOR=hid-only must not let `--simulator volume 30` change the real volume."""
+    from corsair_headset import library
+
+    def real_audio(platform=None):
+        raise AssertionError("the real audio system was used")
+
+    monkeypatch.setattr(library, "system_audio", real_audio)
+    for exported in ("hid-only", "multi", "0", "anything"):
+        monkeypatch.setenv("CORSAIR_HEADSET_SIMULATOR", exported)
+        out = io.StringIO()
+        assert app.main(["--simulator", "volume"], out, io.StringIO()) == 0
+        assert out.getvalue().startswith("volume: ")
 
 
 def test_the_entry_point_on_a_plain_stream(monkeypatch):

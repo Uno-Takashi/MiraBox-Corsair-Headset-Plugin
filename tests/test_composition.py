@@ -32,6 +32,15 @@ def test_the_backend_and_audio_choice():
     assert library.default_backend({library.SIMULATOR_ENV: "hid-only"}) is shared_bus("1")
 
 
+def test_only_known_scenario_names_turn_the_simulator_on():
+    for off in ("", "0", "false", "no", "off", "yes"):
+        assert isinstance(library.default_backend({library.SIMULATOR_ENV: off}), HidapiBackend), off
+        assert isinstance(library.default_audio({library.SIMULATOR_ENV: off}, "linux"), UnsupportedAudio), off
+    for on in ("1", "multi", " Multi "):
+        assert isinstance(library.default_backend({library.SIMULATOR_ENV: on}), SimulatedBus), on
+        assert isinstance(library.default_audio({library.SIMULATOR_ENV: on}, "linux"), SimulatedAudio), on
+
+
 def test_the_defaults_come_from_the_environment(monkeypatch):
     monkeypatch.setenv(library.SIMULATOR_ENV, "1")
     assert isinstance(library.gateway().backend, SimulatedBus)

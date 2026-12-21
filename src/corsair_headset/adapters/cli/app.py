@@ -184,7 +184,7 @@ def cmd_list(gateway: HidGateway, audio: AudioGateway, args: argparse.Namespace,
     if args.json:
         listed = [{"id": d.id, "name": d.name, "connection": d.connection, "pid": d.pid} for d in devices]
         print(json.dumps(listed, indent=2), file=out)
-        return 0
+        return 0 if devices else EXIT_NO_DEVICE
     if not devices:
         print(use_cases.NO_DEVICE, file=out)
         return EXIT_NO_DEVICE
@@ -252,7 +252,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--simulator",
         action="store_true",
-        help="simulated devices and audio instead of the real ones (CORSAIR_HEADSET_SIMULATOR=multi for several)",
+        help="simulated devices and audio instead of the real ones, always both (CORSAIR_HEADSET_SIMULATOR=multi for "
+        "several devices)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -310,8 +311,8 @@ def main(
         from ...library import SIMULATOR_ENV, default_audio, default_backend
 
         environ = dict(os.environ)
-        if args.simulator and not environ.get(SIMULATOR_ENV):
-            environ[SIMULATOR_ENV] = "1"
+        if args.simulator and environ.get(SIMULATOR_ENV, "").strip().lower() != "multi":
+            environ[SIMULATOR_ENV] = "1"  # fully simulated, whatever was exported (never "hid-only": real audio)
         backend = backend or default_backend(environ)
         audio = audio or default_audio(environ)
     try:
