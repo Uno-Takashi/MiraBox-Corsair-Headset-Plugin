@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `THIRD_PARTY_LICENSES.txt` in the plugin zip is readable by every user after unzipping on macOS (it was 0600 in
+  0.1.0).
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
