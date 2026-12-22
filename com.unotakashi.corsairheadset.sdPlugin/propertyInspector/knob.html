@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <title>Corsair Headset (knob)</title>
+  <link rel="stylesheet" href="pi.css" />
+</head>
+
+<body>
+  <div class="row">
+    <label for="device">Device</label>
+    <select id="device" data-setting="device" data-default="">
+      <option value="">First device found</option>
+    </select>
+    <button type="button" id="rescan" title="Look for devices and outputs again">&#x21bb;</button>
+  </div>
+  <div class="row">
+    <label for="output">Output</label>
+    <select id="output" data-setting="output" data-default="">
+      <option value="">Headset (automatic)</option>
+      <option value="default">Default output device</option>
+    </select>
+  </div>
+  <div class="row">
+    <label for="step">Step</label>
+    <select id="step" data-setting="step" data-default="2">
+      <option value="1">1 %</option>
+      <option value="2">2 %</option>
+      <option value="5">5 %</option>
+    </select>
+  </div>
+  <div class="row">
+    <label for="label">Label</label>
+    <select id="label" data-setting="label" data-default="model">
+      <option value="model">Headset model (e.g. HS80)</option>
+      <option value="headset">"Headset"</option>
+    </select>
+  </div>
+  <div class="help">
+    <p>Turn: the volume up or down by the step (stops at 0 and 100 %).</p>
+    <p>Press: mute on / off. Turning while muted changes the level and keeps the mute.</p>
+    <p>The volume is the system's volume of the output device, the one the headset's own wheel changes. The
+      battery is read every 30 seconds; "OFF" means the headset is off or out of range.</p>
+  </div>
+  <script src="pi.js"></script>
+</body>
+
+</html>
