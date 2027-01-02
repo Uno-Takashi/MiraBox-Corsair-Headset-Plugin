@@ -170,6 +170,7 @@ def test_python_components_follow_what_was_built_in_or_bundled(monkeypatch):
     assert "libuuid (util-linux)" in found and found["libedit"].version.startswith("as built into Python")
     found = by_name(licenses.python_components({"_zstd"}, ("zlib", "_hmac"), windows=True))
     assert re.fullmatch(r"\d+\.\d+\.\d+", found["Zstandard"].version) and "HACL*" in found
+    assert "Yuta Mori" in found["Zstandard"].texts[0][1]  # libdivsufsort-lite, inside libzstd
     assert "Meta Platforms" in found["Zstandard"].texts[0][1] and "Jean-loup Gailly" in found["zlib-ng"].texts[0][1]
     assert "zlib-ng" not in by_name(licenses.python_components({"zlib"}, (), windows=False))  # CPython's list has zlib
 
