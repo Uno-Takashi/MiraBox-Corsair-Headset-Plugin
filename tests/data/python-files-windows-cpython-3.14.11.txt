@@ -1,10 +1,10 @@
-# The files of the Python installation in CI's Windows binaries (uv's CPython 3.12.16, the interpreter of every CI
+# The files of the Python installation in CI's Windows binaries (uv's CPython 3.14.11, the interpreter of every CI
 # leg since .python-version pins it), relative to sys.base_prefix: kind <TAB> path. Read from the archives of the
 # plugin and the command line that run 50919168678 built (gh run download), mapped onto that interpreter's files.
 BINARY	DLLs/libcrypto-3-x64.dll
 BINARY	DLLs/libffi-8.dll
 BINARY	DLLs/libssl-3-x64.dll
-BINARY	python312.dll
+BINARY	python314.dll
 BINARY	vcruntime140.dll
 EXTENSION	DLLs/_bz2.pyd
 EXTENSION	DLLs/_ctypes.pyd
@@ -18,3 +18,4 @@ EXTENSION	DLLs/_ssl.pyd
 EXTENSION	DLLs/pyexpat.pyd
 EXTENSION	DLLs/select.pyd
 EXTENSION	DLLs/unicodedata.pyd
+EXTENSION	DLLs/_zstd.pyd

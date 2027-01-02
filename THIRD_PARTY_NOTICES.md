@@ -65,7 +65,7 @@ Universal C run-time, which ships with Windows 10 and later.
 
 | Software | Licence | In | Source |
 |---|---|---|---|
-| Python 3.12 (interpreter and standard library) | Python Software Foundation License 2.0 | all | <https://www.python.org/> |
+| Python 3.14 (interpreter and standard library) | Python Software Foundation License 2.0 | all | <https://www.python.org/> |
 | PyInstaller bootloader | GPL-2.0 with the bootloader exception (the built programs may use any licence) | all | <https://github.com/pyinstaller/pyinstaller> |
 | hidapi (cython-hidapi, with libhidapi) | BSD-3-Clause, GPL-3.0 or the original HIDAPI licence, at the user's choice | all | <https://github.com/trezor/cython-hidapi> |
 | OpenSSL 3 (Windows: `libssl`, `libcrypto`; elsewhere inside Python's `ssl` / `hashlib` modules) | Apache-2.0 | all | <https://www.openssl.org/> |

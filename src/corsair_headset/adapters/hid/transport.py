@@ -97,7 +97,7 @@ class Transport:
                 raise
             try:
                 charge = self.agreed(target, PROP_CHARGE_STATE)
-            except (BadReply, Silent):
+            except BadReply, Silent:
                 charge = None
             return Battery(connected=True, level=level, charge_state=charge)
         return Battery(connected=False)

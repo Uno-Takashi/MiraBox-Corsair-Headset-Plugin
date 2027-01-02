@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The binaries are built with Python 3.14 (they were built with 3.12), and the library and a run from the source need
+  it; uv installs it. `THIRD_PARTY_LICENSES.txt` adds Zstandard and, for Windows, zlib-ng, which Python now contains.
+- comtypes 1.5.1 (Windows).
+
 ### Fixed
 
 - `THIRD_PARTY_LICENSES.txt` in the plugin zip is readable by every user after unzipping on macOS (it was 0600 in
