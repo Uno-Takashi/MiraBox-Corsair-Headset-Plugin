@@ -1,6 +1,6 @@
 {
   "Name": "Corsair Headset Plugin",
-  "Version": "0.1.0",
+  "Version": "0.1.1",
   "Author": "Uno-Takashi",
   "Description": "Shows a Corsair wireless headset's battery and volume on a knob or key: turn to change the volume, press to mute. Reads the battery over the USB receiver; no vendor software needed. Unofficial.",
   "URL": "https://github.com/Uno-Takashi/MiraBox-Corsair-Headset-Plugin",

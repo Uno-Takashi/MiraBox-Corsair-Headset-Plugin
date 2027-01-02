@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-02
+
 ### Changed
 
 - The binaries are built with Python 3.14 (they were built with 3.12), and the library and a run from the source need
@@ -50,5 +52,6 @@ All notable changes to this project are documented here. The format follows
   from the hidapi wheel (`*.src.rpm`; libusb, libudev, libblkid and libmount are under the LGPL), downloaded and
   verified against AlmaLinux's signed repository metadata.
 
-[Unreleased]: https://github.com/Uno-Takashi/MiraBox-Corsair-Headset-Plugin/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Uno-Takashi/MiraBox-Corsair-Headset-Plugin/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Uno-Takashi/MiraBox-Corsair-Headset-Plugin/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Uno-Takashi/MiraBox-Corsair-Headset-Plugin/releases/tag/v0.1.0
