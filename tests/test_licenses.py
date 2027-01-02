@@ -461,8 +461,8 @@ def test_the_real_linux_build_with_uvs_cpython_3_14_11(tmp_path):
 
 
 def test_a_mac_build_with_the_python_org_framework_3_12_10(tmp_path):
-    """Not a CI case: building on a Mac with python.org's installer (the list is from its 3.12.10). The framework
-    library, its Info.plist and OpenSSL libraries, and lib-dynload extensions."""
+    """The names and paths of a python.org framework build, not a build this project makes (uv's Python is pinned; the
+    list is from 3.12.10): its framework library, Info.plist and OpenSSL libraries, and lib-dynload extensions."""
     build = real_build(tmp_path, "python-files-macos-python.org-3.12.10.txt")
     found = by_name(licenses.collect([build], windows=False, builtins=("_abc", "posix", "sys")))
     assert {"Python", "HACL*", "XZ Utils (liblzma)", "bzip2"} <= set(found)

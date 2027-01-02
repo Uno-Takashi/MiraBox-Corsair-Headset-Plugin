@@ -87,8 +87,9 @@ apply here.
    - **PyInstaller**: read the changelog for macOS (onefile, console) and hidden-import changes.
    - **websocket-client**: the MiraBox Stream Dock runtime (`adapters/streamdock/runtime`) and the e2e test.
 3. **Python patch version**: `.python-version` pins it (3.14.11), so local builds and every CI leg use the same
-   uv-managed interpreter. Move it to the newest 3.14.x uv offers (`uv python list 3.14`), then run the Linux
-   build and `scripts/licenses.py` locally before merging (a new layout of the interpreter's files shows there).
+   uv-managed interpreter (`python-preference` in `pyproject.toml` keeps the runners' own Pythons out; check the
+   "Using CPython" lines of the builds). Move it to the newest 3.14.x uv offers (`uv python list 3.14`), then run the
+   Linux build and `scripts/licenses.py` locally before merging (a new layout of the interpreter's files shows there).
 4. **Python itself**: when a newer stable Python has been out for three months and hidapi, Pillow, comtypes and
    PyInstaller support it, update `.python-version`, `requires-python`, ruff's `target-version`, the
    AGENTS.md/README mentions and the CI badge text in one PR. A new Python may link new libraries into its standard

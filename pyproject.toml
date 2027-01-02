@@ -25,6 +25,9 @@ dev = [
 [tool.uv]
 # Do not resolve versions published less than a day ago (a delay against hijacked releases).
 exclude-newer = "1 day"
+# Build with uv's own Python everywhere. The CI runners have the same version from Homebrew (macOS) and in their tool
+# cache (Windows); uv would take those, and the binaries would carry other libraries.
+python-preference = "only-managed"
 package = false
 
 [tool.pytest.ini_options]
