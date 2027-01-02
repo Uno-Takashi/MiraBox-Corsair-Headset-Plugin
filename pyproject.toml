@@ -1,6 +1,6 @@
 [project]
 name = "corsair-headset-plugin"
-version = "0.1.0"
+version = "0.1.1"
 description = "MiraBox Stream Dock plugin, command line and Python library for Corsair wireless headsets: battery and volume"
 readme = "README.md"
 license = "MIT"

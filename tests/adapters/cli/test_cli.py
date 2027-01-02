@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from corsair_headset._version import VERSION
 from corsair_headset.adapters.cli import app
 from corsair_headset.adapters.simulator import SimulatedBus, multi_audio, multi_bus, single_audio
 from corsair_headset.domain.errors import (
@@ -176,7 +177,7 @@ def test_parsers():
 def test_usage_and_version(capsys):
     with pytest.raises(SystemExit) as e:
         app.main(["--version"])
-    assert e.value.code == 0 and "corsair-headset 0.1.0" in capsys.readouterr().out
+    assert e.value.code == 0 and f"corsair-headset {VERSION}" in capsys.readouterr().out
     with pytest.raises(SystemExit) as e:
         app.main(["nothing"])
     assert e.value.code == app.EXIT_USAGE

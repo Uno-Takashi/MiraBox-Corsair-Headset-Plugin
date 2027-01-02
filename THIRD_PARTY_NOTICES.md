@@ -69,7 +69,7 @@ Universal C run-time, which ships with Windows 10 and later.
 | PyInstaller bootloader | GPL-2.0 with the bootloader exception (the built programs may use any licence) | all | <https://github.com/pyinstaller/pyinstaller> |
 | hidapi (cython-hidapi, with libhidapi) | BSD-3-Clause, GPL-3.0 or the original HIDAPI licence, at the user's choice | all | <https://github.com/trezor/cython-hidapi> |
 | OpenSSL 3 (Windows: `libssl`, `libcrypto`; elsewhere inside Python's `ssl` / `hashlib` modules) | Apache-2.0 | all | <https://www.openssl.org/> |
-| Libraries linked into Python: bzip2, XZ Utils, Zstandard, HACL*; zlib-ng (Windows) | bzip2-1.0.6, 0BSD, BSD-3-Clause, MIT, zlib | all | <https://sourceware.org/bzip2/>, <https://tukaani.org/xz/>, <https://github.com/facebook/zstd>, <https://github.com/hacl-star/hacl-star>, <https://github.com/zlib-ng/zlib-ng> |
+| Libraries linked into Python: bzip2, XZ Utils, Zstandard (with libdivsufsort-lite), HACL*; zlib-ng (Windows) | bzip2-1.0.6, 0BSD, BSD-3-Clause, MIT, zlib | all | <https://sourceware.org/bzip2/>, <https://tukaani.org/xz/>, <https://github.com/facebook/zstd>, <https://github.com/hacl-star/hacl-star>, <https://github.com/zlib-ng/zlib-ng> |
 | libffi (for `ctypes`) | MIT | all | <https://github.com/libffi/libffi> |
 | Microsoft Visual C++ runtime (`VCRUNTIME140.dll`; Windows) | Microsoft Visual C++ Redistributable licence | all on Windows | <https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist> |
 | comtypes | MIT | Windows | <https://github.com/enthought/comtypes> |
