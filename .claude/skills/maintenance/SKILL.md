@@ -86,12 +86,16 @@ apply here.
      `scripts/screenshots.py`; if PNGs change, look at them (before/after) and commit the new ones in this PR.
    - **PyInstaller**: read the changelog for macOS (onefile, console) and hidden-import changes.
    - **websocket-client**: the MiraBox Stream Dock runtime (`adapters/streamdock/runtime`) and the e2e test.
-3. **Python patch version**: `.python-version` pins it (3.12.16), so local builds and every CI leg use the same
-   uv-managed interpreter. Move it to the newest 3.12.x uv offers (`uv python list 3.12`), then run the Linux
-   build and `scripts/licenses.py` locally before merging (a new layout of the interpreter's files shows there).
+3. **Python patch version**: `.python-version` pins it (3.14.11), so local builds and every CI leg use the same
+   uv-managed interpreter (`python-preference` in `pyproject.toml` keeps the runners' own Pythons out; check the
+   "Using CPython" lines of the builds). Move it to the newest 3.14.x uv offers (`uv python list 3.14`), then run the
+   Linux build and `scripts/licenses.py` locally before merging (a new layout of the interpreter's files shows there).
 4. **Python itself**: when a newer stable Python has been out for three months and hidapi, Pillow, comtypes and
    PyInstaller support it, update `.python-version`, `requires-python`, ruff's `target-version`, the
-   AGENTS.md/README mentions and the CI badge text in one PR.
+   AGENTS.md/README mentions and the CI badge text in one PR. A new Python may link new libraries into its standard
+   modules (3.14 brought Zstandard and, on Windows, zlib-ng), and `scripts/licenses.py` does not notice: compare
+   CPython's `Doc/license.rst` and the modules in the binaries of all three systems with `LINKED`, and renew
+   `packaging/licenses/cpython-incorporated.txt` and the file lists in `tests/data`.
 5. Checks (fix until they all pass; fixing broken code belongs in this PR):
    ```bash
    uv run ruff check . && uv run ruff format --check .

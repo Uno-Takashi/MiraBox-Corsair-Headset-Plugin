@@ -86,7 +86,7 @@ domain  <-  application  <-  adapters  <-  composition roots
 - **Secrets.** Never read, print or copy any `.env` file.
 - **Language.** Code, comments, docstrings, docs, commit messages and UI strings are in English. Write "MiraBox
   Stream Dock" in prose; keep real identifiers (the MiraboxSpace GitHub org, `com.mirabox...`) as they are.
-- **Style.** Python 3.12, ruff (line length 120). Keep modules small and typed. Prefer explicit code over dynamic
+- **Style.** Python 3.14, ruff (line length 120). Keep modules small and typed. Prefer explicit code over dynamic
   discovery (actions are registered in `adapters/streamdock/actions/__init__.py`; lazy imports are listed as hidden
   imports in the specs, so PyInstaller sees them).
 - **Tests.** Organised by layer (`tests/domain`, `tests/application` with the in-memory fakes in
